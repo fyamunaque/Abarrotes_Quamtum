@@ -19,6 +19,9 @@ void main() {
       'customers.view',
       'staff.manage',
       'store.manage',
+      'rewards.view',
+      'rewards.deliver',
+      'rewards.manage',
     ]);
   });
 
