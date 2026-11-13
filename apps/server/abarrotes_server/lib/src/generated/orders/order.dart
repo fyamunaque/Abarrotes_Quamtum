@@ -33,6 +33,7 @@ abstract class Order
     this.readyForPickupAt,
     this.deliveryCode,
     this.deliveredWithoutCodeReason,
+    this.pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required this.customerId,
@@ -58,6 +59,7 @@ abstract class Order
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _is.UuidValue customerId,
@@ -94,6 +96,7 @@ abstract class Order
       deliveryCode: jsonSerialization['deliveryCode'] as String?,
       deliveredWithoutCodeReason:
           jsonSerialization['deliveredWithoutCodeReason'] as String?,
+      pointsEarned: jsonSerialization['pointsEarned'] as int?,
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -162,6 +165,10 @@ abstract class Order
   /// administra la tienda, el único que puede hacerlo).
   String? deliveredWithoutCodeReason;
 
+  /// Los puntos de recompensas que dio al entregarse (los escribe
+  /// OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
+  int? pointsEarned;
+
   DateTime createdAt;
 
   /// Serverpod no tiene @updatedAt: lo actualiza quien modifica el pedido.
@@ -192,6 +199,7 @@ abstract class Order
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     _is.UuidValue? customerId,
@@ -216,6 +224,7 @@ abstract class Order
       if (deliveryCode != null) 'deliveryCode': deliveryCode,
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
+      if (pointsEarned != null) 'pointsEarned': pointsEarned,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -242,6 +251,7 @@ abstract class Order
       if (deliveryCode != null) 'deliveryCode': deliveryCode,
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
+      if (pointsEarned != null) 'pointsEarned': pointsEarned,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -301,6 +311,7 @@ class _OrderImpl extends Order {
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _is.UuidValue customerId,
@@ -319,6 +330,7 @@ class _OrderImpl extends Order {
          readyForPickupAt: readyForPickupAt,
          deliveryCode: deliveryCode,
          deliveredWithoutCodeReason: deliveredWithoutCodeReason,
+         pointsEarned: pointsEarned,
          createdAt: createdAt,
          updatedAt: updatedAt,
          customerId: customerId,
@@ -343,6 +355,7 @@ class _OrderImpl extends Order {
     Object? readyForPickupAt = _Undefined,
     Object? deliveryCode = _Undefined,
     Object? deliveredWithoutCodeReason = _Undefined,
+    Object? pointsEarned = _Undefined,
     DateTime? createdAt,
     DateTime? updatedAt,
     _is.UuidValue? customerId,
@@ -368,6 +381,7 @@ class _OrderImpl extends Order {
       deliveredWithoutCodeReason: deliveredWithoutCodeReason is String?
           ? deliveredWithoutCodeReason
           : this.deliveredWithoutCodeReason,
+      pointsEarned: pointsEarned is int? ? pointsEarned : this.pointsEarned,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       customerId: customerId ?? this.customerId,
@@ -446,6 +460,11 @@ class OrderUpdateTable extends _is.UpdateTable<OrderTable> {
         value,
       );
 
+  _is.ColumnValue<int, int> pointsEarned(int? value) => _is.ColumnValue(
+    table.pointsEarned,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -519,6 +538,10 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
       'deliveredWithoutCodeReason',
       this,
     );
+    pointsEarned = _is.ColumnInt(
+      'pointsEarned',
+      this,
+    );
     createdAt = _is.ColumnDateTime(
       'createdAt',
       this,
@@ -575,6 +598,10 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
   /// Si se entregó sin el código de entrega: por qué (lo escribe quien
   /// administra la tienda, el único que puede hacerlo).
   late final _is.ColumnString deliveredWithoutCodeReason;
+
+  /// Los puntos de recompensas que dio al entregarse (los escribe
+  /// OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
+  late final _is.ColumnInt pointsEarned;
 
   late final _is.ColumnDateTime createdAt;
 
@@ -648,6 +675,7 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     readyForPickupAt,
     deliveryCode,
     deliveredWithoutCodeReason,
+    pointsEarned,
     createdAt,
     updatedAt,
     customerId,

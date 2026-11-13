@@ -32,6 +32,7 @@ abstract class Order
     this.readyForPickupAt,
     this.deliveryCode,
     this.deliveredWithoutCodeReason,
+    this.pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required this.customerId,
@@ -57,6 +58,7 @@ abstract class Order
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _isc.UuidValue customerId,
@@ -93,6 +95,7 @@ abstract class Order
       deliveryCode: jsonSerialization['deliveryCode'] as String?,
       deliveredWithoutCodeReason:
           jsonSerialization['deliveredWithoutCodeReason'] as String?,
+      pointsEarned: jsonSerialization['pointsEarned'] as int?,
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _isc.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -159,6 +162,10 @@ abstract class Order
   /// administra la tienda, el único que puede hacerlo).
   String? deliveredWithoutCodeReason;
 
+  /// Los puntos de recompensas que dio al entregarse (los escribe
+  /// OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
+  int? pointsEarned;
+
   DateTime createdAt;
 
   /// Serverpod no tiene @updatedAt: lo actualiza quien modifica el pedido.
@@ -186,6 +193,7 @@ abstract class Order
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     _isc.UuidValue? customerId,
@@ -210,6 +218,7 @@ abstract class Order
       if (deliveryCode != null) 'deliveryCode': deliveryCode,
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
+      if (pointsEarned != null) 'pointsEarned': pointsEarned,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -236,6 +245,7 @@ abstract class Order
       if (deliveryCode != null) 'deliveryCode': deliveryCode,
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
+      if (pointsEarned != null) 'pointsEarned': pointsEarned,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -267,6 +277,7 @@ class _OrderImpl extends Order {
     DateTime? readyForPickupAt,
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
+    int? pointsEarned,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _isc.UuidValue customerId,
@@ -285,6 +296,7 @@ class _OrderImpl extends Order {
          readyForPickupAt: readyForPickupAt,
          deliveryCode: deliveryCode,
          deliveredWithoutCodeReason: deliveredWithoutCodeReason,
+         pointsEarned: pointsEarned,
          createdAt: createdAt,
          updatedAt: updatedAt,
          customerId: customerId,
@@ -309,6 +321,7 @@ class _OrderImpl extends Order {
     Object? readyForPickupAt = _Undefined,
     Object? deliveryCode = _Undefined,
     Object? deliveredWithoutCodeReason = _Undefined,
+    Object? pointsEarned = _Undefined,
     DateTime? createdAt,
     DateTime? updatedAt,
     _isc.UuidValue? customerId,
@@ -334,6 +347,7 @@ class _OrderImpl extends Order {
       deliveredWithoutCodeReason: deliveredWithoutCodeReason is String?
           ? deliveredWithoutCodeReason
           : this.deliveredWithoutCodeReason,
+      pointsEarned: pointsEarned is int? ? pointsEarned : this.pointsEarned,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       customerId: customerId ?? this.customerId,

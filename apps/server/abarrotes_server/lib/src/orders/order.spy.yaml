@@ -30,6 +30,9 @@ fields:
   ### Si se entregó sin el código de entrega: por qué (lo escribe quien
   ### administra la tienda, el único que puede hacerlo).
   deliveredWithoutCodeReason: String?
+  ### Los puntos de recompensas que dio al entregarse (los escribe
+  ### OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
+  pointsEarned: int?
   createdAt: DateTime, default=now
   ### Serverpod no tiene @updatedAt: lo actualiza quien modifica el pedido.
   updatedAt: DateTime, default=now

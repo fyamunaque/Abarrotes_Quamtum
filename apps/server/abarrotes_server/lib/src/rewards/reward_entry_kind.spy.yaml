@@ -1,0 +1,15 @@
+### Qué fue un movimiento del libro de puntos.
+enum: RewardEntryKind
+serialized: byName
+default: earned
+values:
+  ### Ganados: un pedido, un hito o un referido.
+  - earned
+  ### Gastados en un canje.
+  - redeemed
+  ### Vencidos por inactividad: todo el saldo.
+  - expired
+  ### Dados o quitados por el personal, con motivo.
+  - adjusted
+  ### Devueltos: un vale anulado o vencido en un pedido cancelado.
+  - refunded

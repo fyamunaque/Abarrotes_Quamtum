@@ -12,3 +12,9 @@ values:
   - staffSeeded
   ### Un pedido a domicilio entregado sin su código (con el motivo).
   - orderDeliveredWithoutCode
+  ### Puntos dados o quitados a un cliente (con los puntos y el motivo).
+  - rewardPointsAdjusted
+  ### Cambió la configuración de las recompensas.
+  - rewardSettingsUpdated
+  ### Se creó, editó o borró una regla de puntos.
+  - rewardRuleChanged

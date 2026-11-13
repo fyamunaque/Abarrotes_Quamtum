@@ -1,0 +1,11 @@
+### Los hitos de la cuenta que pueden dar puntos, una sola vez por cliente.
+enum: RewardMilestone
+serialized: byName
+default: signup
+values:
+  ### Crear la cuenta en la plataforma.
+  - signup
+  ### Tener celular y DNI en la cuenta.
+  - profileComplete
+  ### Recibir el primer pedido.
+  - firstOrder

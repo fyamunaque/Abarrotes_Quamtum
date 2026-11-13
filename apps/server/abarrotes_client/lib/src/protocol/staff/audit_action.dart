@@ -24,7 +24,16 @@ enum AuditAction implements _isc.SerializableModel {
   staffSeeded,
 
   /// Un pedido a domicilio entregado sin su código (con el motivo).
-  orderDeliveredWithoutCode;
+  orderDeliveredWithoutCode,
+
+  /// Puntos dados o quitados a un cliente (con los puntos y el motivo).
+  rewardPointsAdjusted,
+
+  /// Cambió la configuración de las recompensas.
+  rewardSettingsUpdated,
+
+  /// Se creó, editó o borró una regla de puntos.
+  rewardRuleChanged;
 
   static AuditAction fromJson(String name) {
     switch (name) {
@@ -46,6 +55,12 @@ enum AuditAction implements _isc.SerializableModel {
         return AuditAction.staffSeeded;
       case 'orderDeliveredWithoutCode':
         return AuditAction.orderDeliveredWithoutCode;
+      case 'rewardPointsAdjusted':
+        return AuditAction.rewardPointsAdjusted;
+      case 'rewardSettingsUpdated':
+        return AuditAction.rewardSettingsUpdated;
+      case 'rewardRuleChanged':
+        return AuditAction.rewardRuleChanged;
       default:
         throw ArgumentError(
           'Value "$name" cannot be converted to "AuditAction"',

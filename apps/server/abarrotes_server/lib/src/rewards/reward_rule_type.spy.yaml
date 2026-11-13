@@ -1,0 +1,19 @@
+### Qué hace que una regla dé puntos. El cálculo de cada una está en
+### `rewards/points_calculator.dart`; los hitos y referidos, en el libro.
+enum: RewardRuleType
+serialized: byName
+default: purchase
+values:
+  ### X puntos por cada S/ Y del total pagado (`pointsPerStep`, `stepCents`).
+  - purchase
+  ### Puntos extra por las líneas de un producto (`product`).
+  - productBonus
+  ### Puntos extra por las líneas de una categoría (`category`).
+  - categoryBonus
+  ### Multiplica los puntos de compra entre dos fechas (`multiplierPercent`).
+  - campaign
+  ### Puntos una sola vez por un hito de la cuenta (`milestone`, `points`).
+  - milestone
+  ### Puntos para quien invita y para el invitado (`inviterPoints`,
+  ### `inviteePoints`).
+  - referral

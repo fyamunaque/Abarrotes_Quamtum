@@ -19,3 +19,9 @@ values:
   - customersView
   - staffManage
   - storeManage
+  ### Las recompensas: ver el resumen, los clientes, sus saldos y sus vales.
+  - rewardsView
+  ### Buscar y entregar vales de premios en tienda.
+  - rewardsDeliver
+  ### Reglas, catálogo, configuración, ajustes de puntos y anular vales.
+  - rewardsManage

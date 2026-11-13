@@ -30,6 +30,13 @@ import 'promotions/promotion.dart' as _i8z66r5b;
 import 'promotions/promotion_audience.dart' as _ik9fivqg;
 import 'promotions/promotion_recipient.dart' as _iyra33mk;
 import 'promotions/promotion_type.dart' as _i09c7in8;
+import 'rewards/reward_account.dart' as _i0uvk1zt;
+import 'rewards/reward_entry_kind.dart' as _ismndb3h;
+import 'rewards/reward_milestone.dart' as _ilbds6sy;
+import 'rewards/reward_point_entry.dart' as _ifczaoe2;
+import 'rewards/reward_rule.dart' as _ijkmh6cy;
+import 'rewards/reward_rule_type.dart' as _in2lj77x;
+import 'rewards/reward_settings.dart' as _ij2lfs45;
 import 'staff/audit_action.dart' as _i6v8ft9w;
 import 'staff/audit_log.dart' as _ias3z63p;
 import 'staff/permission.dart' as _iwx11llg;
@@ -58,6 +65,13 @@ export 'promotions/promotion.dart';
 export 'promotions/promotion_audience.dart';
 export 'promotions/promotion_recipient.dart';
 export 'promotions/promotion_type.dart';
+export 'rewards/reward_account.dart';
+export 'rewards/reward_entry_kind.dart';
+export 'rewards/reward_milestone.dart';
+export 'rewards/reward_point_entry.dart';
+export 'rewards/reward_rule.dart';
+export 'rewards/reward_rule_type.dart';
+export 'rewards/reward_settings.dart';
 export 'staff/audit_action.dart';
 export 'staff/audit_log.dart';
 export 'staff/permission.dart';
@@ -158,6 +172,27 @@ class Protocol extends _isc.SerializationManager {
     if (t == _i09c7in8.PromotionType) {
       return _i09c7in8.PromotionType.fromJson(data) as T;
     }
+    if (t == _i0uvk1zt.RewardAccount) {
+      return _i0uvk1zt.RewardAccount.fromJson(data) as T;
+    }
+    if (t == _ismndb3h.RewardEntryKind) {
+      return _ismndb3h.RewardEntryKind.fromJson(data) as T;
+    }
+    if (t == _ilbds6sy.RewardMilestone) {
+      return _ilbds6sy.RewardMilestone.fromJson(data) as T;
+    }
+    if (t == _ifczaoe2.RewardPointEntry) {
+      return _ifczaoe2.RewardPointEntry.fromJson(data) as T;
+    }
+    if (t == _ijkmh6cy.RewardRule) {
+      return _ijkmh6cy.RewardRule.fromJson(data) as T;
+    }
+    if (t == _in2lj77x.RewardRuleType) {
+      return _in2lj77x.RewardRuleType.fromJson(data) as T;
+    }
+    if (t == _ij2lfs45.RewardSettings) {
+      return _ij2lfs45.RewardSettings.fromJson(data) as T;
+    }
     if (t == _i6v8ft9w.AuditAction) {
       return _i6v8ft9w.AuditAction.fromJson(data) as T;
     }
@@ -256,6 +291,33 @@ class Protocol extends _isc.SerializationManager {
     }
     if (t == _isc.getType<_i09c7in8.PromotionType?>()) {
       return (data != null ? _i09c7in8.PromotionType.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_i0uvk1zt.RewardAccount?>()) {
+      return (data != null ? _i0uvk1zt.RewardAccount.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ismndb3h.RewardEntryKind?>()) {
+      return (data != null ? _ismndb3h.RewardEntryKind.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ilbds6sy.RewardMilestone?>()) {
+      return (data != null ? _ilbds6sy.RewardMilestone.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ifczaoe2.RewardPointEntry?>()) {
+      return (data != null ? _ifczaoe2.RewardPointEntry.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ijkmh6cy.RewardRule?>()) {
+      return (data != null ? _ijkmh6cy.RewardRule.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_in2lj77x.RewardRuleType?>()) {
+      return (data != null ? _in2lj77x.RewardRuleType.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_ij2lfs45.RewardSettings?>()) {
+      return (data != null ? _ij2lfs45.RewardSettings.fromJson(data) : null)
           as T;
     }
     if (t == _isc.getType<_i6v8ft9w.AuditAction?>()) {
@@ -498,6 +560,13 @@ class Protocol extends _isc.SerializationManager {
       _ik9fivqg.PromotionAudience => 'PromotionAudience',
       _iyra33mk.PromotionRecipient => 'PromotionRecipient',
       _i09c7in8.PromotionType => 'PromotionType',
+      _i0uvk1zt.RewardAccount => 'RewardAccount',
+      _ismndb3h.RewardEntryKind => 'RewardEntryKind',
+      _ilbds6sy.RewardMilestone => 'RewardMilestone',
+      _ifczaoe2.RewardPointEntry => 'RewardPointEntry',
+      _ijkmh6cy.RewardRule => 'RewardRule',
+      _in2lj77x.RewardRuleType => 'RewardRuleType',
+      _ij2lfs45.RewardSettings => 'RewardSettings',
       _i6v8ft9w.AuditAction => 'AuditAction',
       _ias3z63p.AuditLog => 'AuditLog',
       _iwx11llg.Permission => 'Permission',
@@ -558,6 +627,20 @@ class Protocol extends _isc.SerializationManager {
         return 'PromotionRecipient';
       case _i09c7in8.PromotionType():
         return 'PromotionType';
+      case _i0uvk1zt.RewardAccount():
+        return 'RewardAccount';
+      case _ismndb3h.RewardEntryKind():
+        return 'RewardEntryKind';
+      case _ilbds6sy.RewardMilestone():
+        return 'RewardMilestone';
+      case _ifczaoe2.RewardPointEntry():
+        return 'RewardPointEntry';
+      case _ijkmh6cy.RewardRule():
+        return 'RewardRule';
+      case _in2lj77x.RewardRuleType():
+        return 'RewardRuleType';
+      case _ij2lfs45.RewardSettings():
+        return 'RewardSettings';
       case _i6v8ft9w.AuditAction():
         return 'AuditAction';
       case _ias3z63p.AuditLog():
@@ -641,6 +724,27 @@ class Protocol extends _isc.SerializationManager {
     }
     if (dataClassName == 'PromotionType') {
       return deserialize<_i09c7in8.PromotionType>(data['data']);
+    }
+    if (dataClassName == 'RewardAccount') {
+      return deserialize<_i0uvk1zt.RewardAccount>(data['data']);
+    }
+    if (dataClassName == 'RewardEntryKind') {
+      return deserialize<_ismndb3h.RewardEntryKind>(data['data']);
+    }
+    if (dataClassName == 'RewardMilestone') {
+      return deserialize<_ilbds6sy.RewardMilestone>(data['data']);
+    }
+    if (dataClassName == 'RewardPointEntry') {
+      return deserialize<_ifczaoe2.RewardPointEntry>(data['data']);
+    }
+    if (dataClassName == 'RewardRule') {
+      return deserialize<_ijkmh6cy.RewardRule>(data['data']);
+    }
+    if (dataClassName == 'RewardRuleType') {
+      return deserialize<_in2lj77x.RewardRuleType>(data['data']);
+    }
+    if (dataClassName == 'RewardSettings') {
+      return deserialize<_ij2lfs45.RewardSettings>(data['data']);
     }
     if (dataClassName == 'AuditAction') {
       return deserialize<_i6v8ft9w.AuditAction>(data['data']);
