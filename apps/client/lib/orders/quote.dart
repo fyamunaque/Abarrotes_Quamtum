@@ -14,6 +14,7 @@ class Quote {
     this.notices = const [],
     this.requested = const [],
     this.owner,
+    this.pointsEstimate = 0,
   });
 
   /// Lanza [FormatException] si [json] no tiene esa forma.
@@ -37,6 +38,7 @@ class Quote {
           ],
           _ => const [],
         },
+        pointsEstimate: map['pointsEstimate'] as int? ?? 0,
       ),
     _ => throw FormatException('No es una cotización', json),
   };
@@ -56,6 +58,10 @@ class Quote {
   /// otra cuenta, otras promociones.
   final String? owner;
 
+  /// Los puntos de recompensas que daría el pedido al recibirlo (0 sin
+  /// cuenta o con las recompensas apagadas).
+  final int pointsEstimate;
+
   /// La misma, con lo que se pidió y para quién.
   Quote forRequest(
     List<({String productId, int quantity})> lines, {
@@ -68,6 +74,7 @@ class Quote {
     notices: notices,
     requested: lines,
     owner: owner,
+    pointsEstimate: pointsEstimate,
   );
 
   /// La línea de [productId] que se compra (no un regalo), si está.

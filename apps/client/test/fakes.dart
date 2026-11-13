@@ -39,6 +39,10 @@ import 'package:neils/orders/quote.dart';
 import 'package:neils/promo_codes/my_promo_code.dart';
 import 'package:neils/promo_codes/my_promo_codes_repository.dart';
 import 'package:neils/session/session.dart';
+import 'package:neils/rewards/rewards.dart';
+import 'package:neils/rewards/rewards_repository.dart';
+import 'package:neils/admin/rewards/admin_rewards.dart';
+import 'package:neils/admin/rewards/admin_rewards_repository.dart';
 import 'package:neils/session/staff_permission.dart';
 import 'package:neils/store/store_repository.dart';
 import 'package:neils/store/store_settings.dart';
@@ -2038,4 +2042,193 @@ class FakeAdminCategoriesRepository implements AdminCategoriesRepository {
     }
     categories.removeWhere((category) => category.id == id);
   }
+}
+
+/// Las recompensas de la cuenta en memoria. [codes] son los códigos para
+/// invitar que existen; los demás responden 400, como el servidor.
+class FakeRewardsRepository implements RewardsRepository {
+  FakeRewardsRepository({
+    RewardsMe? me,
+    List<RewardEntry> entries = const [],
+    this.codes = const {'BETO2345'},
+  }) : current =
+           me ??
+           const RewardsMe(
+             enabled: true,
+             pointsName: 'puntos',
+             balance: 0,
+             referralCode: 'K7M2XQ9P',
+             canSetReferrer: true,
+           ),
+       entryList = [...entries];
+
+  RewardsMe current;
+  final List<RewardEntry> entryList;
+  final Set<String> codes;
+
+  /// Los códigos que se mandaron como "quién me invitó".
+  final referrers = <String>[];
+
+  @override
+  Future<RewardsMe> me() async => current;
+
+  @override
+  Future<PageList<RewardEntry>> entries({int page = 1}) async => PageList(
+    entryList.skip((page - 1) * 20).take(20).toList(),
+    total: entryList.length,
+    page: page,
+  );
+
+  @override
+  Future<RewardsMe> setReferrer(String code) async {
+    final normalized = code.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    referrers.add(normalized);
+    if (!codes.contains(normalized)) {
+      throw const ApiFailure('Ese código no existe', status: 400);
+    }
+    return current = RewardsMe(
+      enabled: current.enabled,
+      pointsName: current.pointsName,
+      balance: current.balance,
+      referralCode: current.referralCode,
+      expiresAt: current.expiresAt,
+      vipMultiplier: current.vipMultiplier,
+    );
+  }
+}
+
+/// Las recompensas del panel en memoria. Un ajuste que deja el saldo
+/// negativo responde 409, como el servidor.
+class FakeAdminRewardsRepository implements AdminRewardsRepository {
+  FakeAdminRewardsRepository({
+    AdminRewardSettings? settings,
+    List<AdminRewardRule> rules = const [],
+    List<AdminRewardCustomerDetail> customers = const [],
+    this.monthSummary = (earned: 0, redeemed: 0, expired: 0, adjusted: 0),
+  }) : current =
+           settings ??
+           const AdminRewardSettings(
+             enabled: true,
+             inactivityMonths: 12,
+             vipMultiplierPercent: 100,
+             pointsName: 'puntos',
+           ),
+       ruleList = [...rules],
+       customerList = [...customers];
+
+  AdminRewardSettings current;
+  final List<AdminRewardRule> ruleList;
+  final List<AdminRewardCustomerDetail> customerList;
+  final AdminRewardSummary monthSummary;
+
+  /// Lo que se mandó a guardar, en orden.
+  final savedSettings = <AdminRewardSettings>[];
+  final savedRules = <AdminRewardRule>[];
+  final deletedRules = <String>[];
+  final adjustments = <(String, int, String)>[];
+
+  @override
+  Future<AdminRewardSettings> settings() async => current;
+
+  @override
+  Future<AdminRewardSettings> saveSettings(AdminRewardSettings settings) async {
+    savedSettings.add(settings);
+    return current = settings;
+  }
+
+  @override
+  Future<List<AdminRewardRule>> rules() async => [...ruleList];
+
+  @override
+  Future<AdminRewardRule> createRule(AdminRewardRule rule) async {
+    savedRules.add(rule);
+    final created = AdminRewardRule.fromJson({
+      ...rule.toBody(creating: true),
+      'id': 'regla-${ruleList.length + 1}',
+      'step': rule.stepCents == null ? null : formatAmount(rule.stepCents!),
+      'minPurchase': rule.minPurchaseCents == null
+          ? null
+          : formatAmount(rule.minPurchaseCents!),
+    });
+    ruleList.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<AdminRewardRule> updateRule(AdminRewardRule rule) async {
+    savedRules.add(rule);
+    final i = ruleList.indexWhere((existing) => existing.id == rule.id);
+    return ruleList[i] = rule;
+  }
+
+  @override
+  Future<void> deleteRule(String id) async {
+    final rule = ruleList.firstWhere((rule) => rule.id == id);
+    if (rule.used) {
+      throw const ApiFailure('La regla ya dio puntos: apágala', status: 409);
+    }
+    deletedRules.add(id);
+    ruleList.remove(rule);
+  }
+
+  @override
+  Future<PageList<AdminRewardCustomer>> customers({
+    String search = '',
+    int page = 1,
+  }) async {
+    final found = [
+      for (final customer in customerList)
+        if (search.isEmpty ||
+            customer.name.toLowerCase().contains(search.toLowerCase()) ||
+            customer.email.contains(search.toLowerCase()))
+          customer,
+    ];
+    return PageList(found, total: found.length, page: page);
+  }
+
+  @override
+  Future<AdminRewardCustomerDetail> customer(String userId) async =>
+      customerList.firstWhere((customer) => customer.userId == userId);
+
+  @override
+  Future<AdminRewardCustomerDetail> adjust(
+    String userId, {
+    required int points,
+    required String reason,
+  }) async {
+    final i = customerList.indexWhere((customer) => customer.userId == userId);
+    final customer = customerList[i];
+    if (customer.balance + points < 0) {
+      throw const ApiFailure('El saldo no puede quedar negativo', status: 409);
+    }
+    adjustments.add((userId, points, reason));
+    return customerList[i] = AdminRewardCustomerDetail(
+      userId: customer.userId,
+      name: customer.name,
+      email: customer.email,
+      balance: customer.balance + points,
+      referralCode: customer.referralCode,
+      entries: [
+        RewardEntry(
+          id: 'ajuste-${adjustments.length}',
+          points: points,
+          kind: RewardEntryKind.adjusted,
+          reason: reason,
+          createdAt: DateTime.utc(2026, 11, 13, 15),
+        ),
+        ...customer.entries,
+      ],
+    );
+  }
+
+  @override
+  Future<AdminRewardSummary> summary() async => monthSummary;
+}
+
+/// [cents] como lo manda el servidor en el JSON ("100", "4.5").
+String formatAmount(int cents) {
+  final soles = cents / 100;
+  return soles == soles.roundToDouble()
+      ? soles.toStringAsFixed(0)
+      : soles.toString();
 }

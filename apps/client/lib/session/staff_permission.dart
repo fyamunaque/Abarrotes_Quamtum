@@ -5,6 +5,7 @@ enum PermissionArea {
   inventory('Inventario'),
   promotions('Promociones'),
   vip('Clientes VIP'),
+  rewards('Recompensas'),
   stats('Estadísticas'),
   store('Tienda'),
   team('Equipo');
@@ -105,6 +106,26 @@ enum StaffPermission {
     'Editar los datos de la tienda',
     'Cambia el nombre, la dirección, el horario y las instrucciones de recojo '
         'que ven los clientes.',
+  ),
+  rewardsView(
+    'rewards.view',
+    PermissionArea.rewards,
+    'Ver las recompensas',
+    'Ve el resumen, las reglas, la configuración y los puntos de cada '
+        'cliente.',
+  ),
+  rewardsDeliver(
+    'rewards.deliver',
+    PermissionArea.rewards,
+    'Entregar premios en tienda',
+    'Busca un vale por su código y lo marca entregado.',
+  ),
+  rewardsManage(
+    'rewards.manage',
+    PermissionArea.rewards,
+    'Administrar las recompensas',
+    'Cambia las reglas, el catálogo y la configuración, da o quita puntos '
+        'y anula vales.',
   );
 
   const StaffPermission(this.key, this.area, this.label, this.description);
@@ -122,6 +143,7 @@ enum StaffPermission {
     ordersUpdateStatus => ordersView,
     inventoryAdjust => inventoryView,
     vipManage => vipView,
+    rewardsManage => rewardsView,
     _ => null,
   };
 

@@ -20,6 +20,7 @@ class Order {
     this.deliveryCode,
     this.hasDeliveryCode = false,
     this.deliveredWithoutCodeReason,
+    this.pointsEarned,
     this.readyForPickupAt,
     this.allowedNextStatuses = const [],
     this.priceChanges = const [],
@@ -66,6 +67,7 @@ class Order {
             json['hasDeliveryCode'] == true || json['deliveryCode'] != null,
         deliveredWithoutCodeReason:
             json['deliveredWithoutCodeReason'] as String?,
+        pointsEarned: json['pointsEarned'] as int?,
         readyForPickupAt: switch (json['readyForPickupAt']) {
           final String at => DateTime.parse(at),
           _ => null,
@@ -139,6 +141,9 @@ class Order {
 
   /// Si se entregó sin el código de entrega: por qué.
   final String? deliveredWithoutCodeReason;
+
+  /// Los puntos de recompensas que dio al entregarse (null antes).
+  final int? pointsEarned;
 
   /// Cuándo quedó listo para recoger.
   final DateTime? readyForPickupAt;
