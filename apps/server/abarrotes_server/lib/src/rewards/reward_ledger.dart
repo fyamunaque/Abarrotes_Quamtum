@@ -156,6 +156,12 @@ class RewardLedger {
       kind: RewardEntryKind.earned,
       idempotencyKey: 'milestone:${milestone.name}:$userId',
       ruleId: rule.id,
+      // Lo que ve el cliente en su historial.
+      reason: switch (milestone) {
+        RewardMilestone.signup => 'Por crear tu cuenta',
+        RewardMilestone.profileComplete => 'Por completar tu cuenta',
+        RewardMilestone.firstOrder => 'Por tu primer pedido',
+      },
       transaction: transaction,
     );
   }
@@ -177,9 +183,14 @@ class RewardLedger {
     final invitee = await account(session, inviteeId, transaction: transaction);
     final inviterId = invitee.referredByUserId;
     if (inviterId == null) return;
-    for (final (userId, points, role) in [
-      (inviterId, rule.inviterPoints ?? 0, 'inviter'),
-      (inviteeId, rule.inviteePoints ?? 0, 'invitee'),
+    for (final (userId, points, role, reason) in [
+      (inviterId, rule.inviterPoints ?? 0, 'inviter', 'Por invitar a un amigo'),
+      (
+        inviteeId,
+        rule.inviteePoints ?? 0,
+        'invitee',
+        'Por aceptar una invitación',
+      ),
     ]) {
       if (points <= 0) continue;
       await credit(
@@ -189,6 +200,7 @@ class RewardLedger {
         kind: RewardEntryKind.earned,
         idempotencyKey: 'referral:$inviteeId:$role',
         ruleId: rule.id,
+        reason: reason,
         transaction: transaction,
       );
     }

@@ -114,6 +114,15 @@ void main() {
         ))?.balance ??
         0;
 
+    /// Los motivos de los movimientos sin pedido (hitos y referidos).
+    Future<List<String?>> reasons() async => [
+      for (final entry in await RewardPointEntry.db.find(
+        session,
+        where: (entry) => entry.orderId.equals(null),
+      ))
+        entry.reason,
+    ];
+
     Future<User> userOf(String uid) async => (await User.db.findFirstRow(
       session,
       where: (user) => user.firebaseUid.equals(uid),
@@ -163,6 +172,7 @@ void main() {
       await client.get('/users/me', as: 'uid-ana');
 
       expect(await balanceOf(await userOf('uid-ana')), 30);
+      expect(await reasons(), ['Por crear tu cuenta']);
     });
 
     test('completar celular y DNI da el hito', () async {
@@ -189,6 +199,7 @@ void main() {
       await deliver(await onTheWay(ana));
 
       expect(await balanceOf(ana), 50);
+      expect(await reasons(), ['Por tu primer pedido']);
     });
 
     test(
@@ -221,6 +232,14 @@ void main() {
 
         expect(await balanceOf(beto), 100);
         expect(await balanceOf(ana), 60);
+        // Para el historial: de dónde vino cada uno.
+        expect(
+          await reasons(),
+          unorderedEquals([
+            'Por invitar a un amigo',
+            'Por aceptar una invitación',
+          ]),
+        );
       },
     );
 
