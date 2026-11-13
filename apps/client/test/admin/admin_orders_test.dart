@@ -262,6 +262,22 @@ void main() {
     expect(find.text('−${formatSoles(2490)}'), findsOneWidget);
   });
 
+  testWidgets('el detalle dice cuántos puntos de recompensas dio', (
+    tester,
+  ) async {
+    repository.orders[0] = adminOrder(
+      'o-1',
+      OrderStatus.delivered,
+      customer: 'Ana Quispe',
+      number: 1024,
+      pointsEarned: 20,
+    );
+    await pumpOrders(tester);
+    await open(tester, 'Ana Quispe');
+
+    expect(find.text('Dio 20 puntos de recompensas'), findsOneWidget);
+  });
+
   testWidgets('el stepper avanza el pedido paso a paso', (tester) async {
     await pumpOrders(tester);
     await open(tester, 'Ana Quispe');

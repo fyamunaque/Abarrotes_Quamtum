@@ -439,6 +439,7 @@ panel. En Android es el nombre en el selector de apps. `PublicScaffold` lo recib
 | Inventario | `inventory.view` | "Registrar movimiento", `inventory.adjust` |
 | Promociones | `promotions.manage` | — |
 | Clientes VIP | `vip.view` | Agregar y quitar, `vip.manage` |
+| Recompensas | Con `rewards.view` (`/admin/recompensas`), en cuatro pestañas que son rutas (`rewardsTabs`, `features/admin/rewards/`): **Resumen**, lo del mes de la tienda (puntos dados, canjeados, vencidos y el neto de los ajustes, en `KpiCard`); **Reglas**, la tabla con el tipo, lo que da (`describeRule`) y si está activa, y el formulario (`RewardRuleForm`) cuyos campos cambian con el tipo: compra (puntos por cada S/ y compra mínima), extra por producto o categoría (por unidad o por monto), campaña (multiplicador y fechas), hito de la cuenta y referidos, con la vigencia, "Activa" y "Borrar regla" si nunca dio puntos; **Clientes**, buscar por nombre o correo, el saldo y, al tocar uno, su código, sus últimos movimientos y "Dar o quitar puntos" (`PointsAdjustForm`, con un motivo de al menos 5 caracteres); **Configuración**, encenderlas, los meses sin actividad o "Los puntos no vencen", el multiplicador VIP y el nombre de los puntos. Cambiar pide `rewards.manage`: sin él, todo para leer. El detalle de un pedido entregado dice cuántos puntos dio. |
 | Tienda | `store.manage` | — |
 | Equipo (Personas y Roles) | `staff.manage` | — |
 

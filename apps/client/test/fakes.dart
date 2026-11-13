@@ -295,10 +295,12 @@ AdminOrder adminOrder(
   /// suman y el subtotal, el total más [discountCents].
   List<OrderLine>? lines,
   int discountCents = 0,
+  int? pointsEarned,
 }) => AdminOrder(
   order: Order(
     id: id,
     number: number,
+    pointsEarned: pointsEarned,
     status: status,
     readyForPickupAt: readyForPickupAt,
     fulfillmentType: pickupCode == null

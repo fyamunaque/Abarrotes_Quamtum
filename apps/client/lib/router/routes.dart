@@ -79,6 +79,13 @@ abstract final class Routes {
   static const adminVip = '/admin/clientes-vip';
 
   /// Los datos de la tienda: solo con `store.manage`.
+  /// Recompensas: el resumen del mes; sus pestañas, las reglas, los
+  /// clientes con sus puntos y la configuración.
+  static const adminRewards = '/admin/recompensas';
+  static const adminRewardRules = '/admin/recompensas/reglas';
+  static const adminRewardCustomers = '/admin/recompensas/clientes';
+  static const adminRewardSettings = '/admin/recompensas/configuracion';
+
   static const adminStore = '/admin/tienda';
 
   /// El equipo y sus roles: solo con `staff.manage`.
@@ -102,6 +109,7 @@ abstract final class Routes {
     adminInventory,
     adminPromotions,
     adminVip,
+    adminRewards,
     adminStore,
     adminTeam,
   ];
@@ -118,6 +126,7 @@ abstract final class Routes {
     adminInventory: {StaffPermission.inventoryView},
     adminPromotions: {StaffPermission.promotionsManage},
     adminVip: {StaffPermission.vipView},
+    adminRewards: {StaffPermission.rewardsView},
     adminStore: {StaffPermission.storeManage},
     adminTeam: {StaffPermission.staffManage},
     adminRoles: {StaffPermission.staffManage},
