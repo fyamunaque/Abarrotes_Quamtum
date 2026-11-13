@@ -1,6 +1,7 @@
 import 'package:serverpod/serverpod.dart';
 
 import '../generated/protocol.dart';
+import 'points_calculator.dart';
 import 'referral_code.dart';
 
 /// Los puntos de cada cliente: su cuenta (creada la primera vez que hace
@@ -123,6 +124,91 @@ class RewardLedger {
       transaction: transaction,
     );
     return points;
+  }
+
+  /// Los puntos del hito [milestone] para [userId], una sola vez por
+  /// cliente: con las recompensas encendidas y una regla de ese hito
+  /// vigente. Devuelve los puntos dados (0 si no había regla o ya lo tenía).
+  Future<int> grantMilestone(
+    Session session,
+    UuidValue userId,
+    RewardMilestone milestone,
+    Transaction transaction,
+  ) async {
+    final rule = await _currentRule(
+      session,
+      transaction,
+      (rule) =>
+          rule.type.equals(RewardRuleType.milestone) &
+          rule.milestone.equals(milestone),
+    );
+    final points = rule?.points ?? 0;
+    if (rule == null || points <= 0) return 0;
+    return credit(
+      session,
+      userId: userId,
+      points: points,
+      kind: RewardEntryKind.earned,
+      idempotencyKey: 'milestone:${milestone.name}:$userId',
+      ruleId: rule.id,
+      transaction: transaction,
+    );
+  }
+
+  /// Los puntos del referido de [inviteeId], que acaba de recibir su primer
+  /// pedido: si alguien lo invitó y hay una regla de referidos vigente, a
+  /// quien invitó y al invitado, una sola vez.
+  Future<void> grantReferral(
+    Session session,
+    UuidValue inviteeId,
+    Transaction transaction,
+  ) async {
+    final rule = await _currentRule(
+      session,
+      transaction,
+      (rule) => rule.type.equals(RewardRuleType.referral),
+    );
+    if (rule == null) return;
+    final invitee = await account(session, inviteeId, transaction: transaction);
+    final inviterId = invitee.referredByUserId;
+    if (inviterId == null) return;
+    for (final (userId, points, role) in [
+      (inviterId, rule.inviterPoints ?? 0, 'inviter'),
+      (inviteeId, rule.inviteePoints ?? 0, 'invitee'),
+    ]) {
+      if (points <= 0) continue;
+      await credit(
+        session,
+        userId: userId,
+        points: points,
+        kind: RewardEntryKind.earned,
+        idempotencyKey: 'referral:$inviteeId:$role',
+        ruleId: rule.id,
+        transaction: transaction,
+      );
+    }
+  }
+
+  /// La primera regla encendida que cumple [where] y rige ahora, con las
+  /// recompensas encendidas; null si no hay.
+  Future<RewardRule?> _currentRule(
+    Session session,
+    Transaction transaction,
+    Expression Function(RewardRuleTable rule) where,
+  ) async {
+    final settings = await this.settings(session, transaction: transaction);
+    if (!settings.enabled) return null;
+    final now = _now().toUtc();
+    final rules = await RewardRule.db.find(
+      session,
+      where: (rule) => rule.active.equals(true) & where(rule),
+      orderBy: (rule) => rule.createdAt,
+      transaction: transaction,
+    );
+    for (final rule in rules) {
+      if (ruleAppliesOn(rule, now)) return rule;
+    }
+    return null;
   }
 
   /// Cuándo vence el saldo de [account] si no tiene actividad: null si no

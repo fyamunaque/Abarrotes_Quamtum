@@ -36,6 +36,7 @@ import 'src/push/fcm_push_sender.dart';
 import 'src/push/google_access_tokens.dart';
 import 'src/push/push_sender.dart';
 import 'src/rewards/reward_ledger.dart';
+import 'src/rewards/rewards_account_events.dart';
 import 'src/rewards/rewards_order_events.dart';
 import 'src/rewards/rewards_push.dart';
 import 'src/stats/providers/expiring_products_report_provider.dart';
@@ -49,6 +50,7 @@ import 'src/stats/stats_routes.dart';
 import 'src/store/store_routes.dart';
 import 'src/store/store_settings_service.dart';
 import 'src/users/users_routes.dart';
+import 'src/users/users_service.dart';
 import 'src/vip/vip_promotion_announcer.dart';
 import 'src/vip/vip_routes.dart';
 import 'src/vip/vip_service.dart';
@@ -124,7 +126,13 @@ void run(List<String> args) async {
   );
 
   // Un dominio por bloque de rutas.
-  addUsersRoutes(pod.webServer, guards: guards, shoppers: shoppers);
+  addUsersRoutes(
+    pod.webServer,
+    guards: guards,
+    shoppers: shoppers,
+    // Crear la cuenta y completarla dan sus hitos de recompensas.
+    users: UsersService(events: RewardsAccountEvents(ledger: ledger)),
+  );
   addRoutes(pod.webServer, [
     ...categoriesRoutes(CategoriesService(), guards),
     ...storeRoutes(const StoreSettingsService(), guards),

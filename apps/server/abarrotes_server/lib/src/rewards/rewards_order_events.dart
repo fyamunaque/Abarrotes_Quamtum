@@ -68,17 +68,48 @@ class RewardsOrderEvents implements OrderEvents {
       at: order.createdAt,
       transaction: transaction,
     );
-    if (points <= 0) return 0;
-    return _ledger.credit(
-      session,
-      userId: order.customerId,
-      points: points,
-      kind: RewardEntryKind.earned,
-      idempotencyKey: 'order:${order.id}',
-      orderId: order.id,
-      transaction: transaction,
-    );
+    final earned = points <= 0
+        ? 0
+        : await _ledger.credit(
+            session,
+            userId: order.customerId,
+            points: points,
+            kind: RewardEntryKind.earned,
+            idempotencyKey: 'order:${order.id}',
+            orderId: order.id,
+            transaction: transaction,
+          );
+    // El primer pedido entregado: su hito y, si alguien lo invitó, el
+    // referido. Los dos se dan una sola vez (por su clave).
+    if (await _isFirstDelivered(session, order, transaction)) {
+      await _ledger.grantMilestone(
+        session,
+        order.customerId,
+        RewardMilestone.firstOrder,
+        transaction,
+      );
+      await _ledger.grantReferral(session, order.customerId, transaction);
+    }
+    // En el pedido van solo los de compra: los hitos están en el historial.
+    return earned;
   }
+
+  /// Si [order] es el primer pedido entregado de su cliente (ya está
+  /// guardado como entregado en esta transacción).
+  Future<bool> _isFirstDelivered(
+    Session session,
+    Order order,
+    Transaction transaction,
+  ) async =>
+      await Order.db.count(
+        session,
+        where: (other) =>
+            other.customerId.equals(order.customerId) &
+            other.status.equals(OrderStatus.delivered) &
+            other.id.notEquals(order.id),
+        transaction: transaction,
+      ) ==
+      0;
 
   @override
   Future<void> cancelled(
