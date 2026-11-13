@@ -39,6 +39,8 @@ import 'src/rewards/reward_ledger.dart';
 import 'src/rewards/rewards_account_events.dart';
 import 'src/rewards/rewards_order_events.dart';
 import 'src/rewards/rewards_push.dart';
+import 'src/rewards/rewards_routes.dart';
+import 'src/rewards/rewards_service.dart';
 import 'src/stats/providers/expiring_products_report_provider.dart';
 import 'src/stats/providers/fulfillment_report_provider.dart';
 import 'src/stats/providers/low_stock_report_provider.dart';
@@ -160,6 +162,7 @@ void run(List<String> args) async {
       shoppers: shoppers,
     ),
     ...vipRoutes(vips, guards),
+    ...rewardsRoutes(RewardsService(ledger: ledger, vips: vips), guards),
     ...staffRoutes(
       roles: const RolesService(),
       staff: const StaffService(),
