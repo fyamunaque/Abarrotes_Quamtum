@@ -31,8 +31,9 @@ Desde VS Code se levanta todo sin escribirlos: ver `docs/VSCODE.md`.
    ```
 
 4. **Datos de ejemplo**: el catálogo (9 categorías) con sus fotos, 40 pedidos de los últimos
-   30 días y productos en las alertas. Si la base ya tiene algo, completa lo que falta, también
-   las fotos de los productos de ejemplo que no tienen una.
+   30 días, productos en las alertas y las recompensas encendidas (10 puntos por cada S/ 100,
+   50 por el primer pedido y 100 a cada uno por un referido). Si la base ya tiene algo, completa
+   lo que falta, también las fotos de los productos de ejemplo que no tienen una.
 
    ```powershell
    cd apps\server\abarrotes_server; dart run bin/seed_dev.dart

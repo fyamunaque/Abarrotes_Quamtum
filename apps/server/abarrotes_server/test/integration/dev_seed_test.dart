@@ -104,6 +104,40 @@ void main() {
       expect(await Promotion.db.count(session), 1);
     });
 
+    test('el seed deja las recompensas encendidas con sus reglas', () async {
+      final session = sessionBuilder.build();
+
+      expect(await seedDevRewards(session, now: () => testNow), 3);
+      // Correrlo de nuevo no duplica nada ni toca lo que ya está.
+      expect(await seedDevRewards(session, now: () => testNow), 0);
+
+      final settings = (await RewardSettings.db.find(session)).single;
+      expect(settings.enabled, isTrue);
+      expect(settings.inactivityMonths, 12);
+      expect(settings.vipMultiplierPercent, 150);
+      final rules = {
+        for (final rule in await RewardRule.db.find(session)) rule.name: rule,
+      };
+      expect(rules.keys, {
+        '10 puntos por cada S/ 100',
+        'Primer pedido',
+        'Referidos',
+      });
+      final purchase = rules['10 puntos por cada S/ 100']!;
+      expect(
+        (purchase.type, purchase.pointsPerStep, purchase.stepCents),
+        (RewardRuleType.purchase, 10, 10000),
+      );
+      expect(
+        (rules['Primer pedido']!.milestone, rules['Primer pedido']!.points),
+        (RewardMilestone.firstOrder, 50),
+      );
+      expect(
+        (rules['Referidos']!.inviterPoints, rules['Referidos']!.inviteePoints),
+        (100, 100),
+      );
+    });
+
     test('cada producto de ejemplo tiene su foto en los assets', () {
       for (final file in Directory(devPhotosFolder).listSync()) {
         if (!file.path.endsWith('.jpg')) continue;

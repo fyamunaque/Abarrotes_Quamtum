@@ -114,6 +114,65 @@ Future<int> seedDevData(Session session, {DateTime Function()? now}) async {
 /// licencia, en `CREDITS.md` de la misma carpeta.
 const devPhotosFolder = 'assets/seed/products';
 
+/// Las recompensas de ejemplo: la configuración encendida (vencen a los 12
+/// meses sin actividad; los VIP ganan ×1,5) y tres reglas, por nombre. Si
+/// ya hay configuración o una regla con ese nombre, no la toca. Correrlo de
+/// nuevo no hace nada. Devuelve cuántas reglas agregó.
+Future<int> seedDevRewards(
+  Session session, {
+  DateTime Function()? now,
+}) => session.db.transaction((transaction) async {
+  final at = (now ?? DateTime.now)().toUtc();
+  if (await RewardSettings.db.count(session, transaction: transaction) == 0) {
+    await RewardSettings.db.insertRow(
+      session,
+      RewardSettings(
+        enabled: true,
+        inactivityMonths: 12,
+        vipMultiplierPercent: 150,
+        updatedAt: at,
+      ),
+      transaction: transaction,
+    );
+  }
+  final existing = {
+    for (final rule in await RewardRule.db.find(
+      session,
+      transaction: transaction,
+    ))
+      rule.name,
+  };
+  final rules = [
+    RewardRule(
+      name: '10 puntos por cada S/ 100',
+      type: RewardRuleType.purchase,
+      pointsPerStep: 10,
+      stepCents: 10000,
+      createdAt: at,
+    ),
+    RewardRule(
+      name: 'Primer pedido',
+      type: RewardRuleType.milestone,
+      milestone: RewardMilestone.firstOrder,
+      points: 50,
+      createdAt: at,
+    ),
+    RewardRule(
+      name: 'Referidos',
+      type: RewardRuleType.referral,
+      inviterPoints: 100,
+      inviteePoints: 100,
+      createdAt: at,
+    ),
+  ];
+  final missing = [
+    for (final rule in rules)
+      if (!existing.contains(rule.name)) rule,
+  ];
+  await RewardRule.db.insert(session, missing, transaction: transaction);
+  return missing.length;
+});
+
 /// Les pone su foto de ejemplo a los productos del seed que no tienen una.
 /// Nunca reemplaza una foto (subida o URL) que alguien ya puso. Correrlo de
 /// nuevo no hace nada. Devuelve cuántas puso.
