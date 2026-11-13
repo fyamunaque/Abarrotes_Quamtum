@@ -22,7 +22,7 @@ abstract class RewardSettings
     this.id,
     bool? singleton,
     bool? enabled,
-    int? inactivityMonths,
+    this.inactivityMonths,
     int? vipMultiplierPercent,
     String? pointsName,
     DateTime? updatedAt,
@@ -30,7 +30,6 @@ abstract class RewardSettings
     this.updatedBy,
   }) : singleton = singleton ?? true,
        enabled = enabled ?? false,
-       inactivityMonths = inactivityMonths ?? 12,
        vipMultiplierPercent = vipMultiplierPercent ?? 100,
        pointsName = pointsName ?? 'puntos',
        updatedAt = updatedAt ?? DateTime.now();
@@ -89,8 +88,8 @@ abstract class RewardSettings
   bool enabled;
 
   /// Meses sin actividad para que venza todo el saldo (de 1 a 60). Null:
-  /// nunca vence. Ojo: el constructor pone 12 si no se pasa; para dejarlo
-  /// en null, copyWith(inactivityMonths: null).
+  /// nunca vence. Sin valor por defecto en el modelo (con uno, el null no se
+  /// podría guardar): sin fila guardada, RewardLedger.settings usa 12.
   int? inactivityMonths;
 
   /// El multiplicador de los VIP, en porcentaje (de 100 a 500): 150 es ×1,5.

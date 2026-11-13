@@ -75,16 +75,27 @@ void main() {
       );
     });
 
-    test(
-      'la configuración arranca apagada, con 12 meses y sin multiplicar',
-      () {
-        final settings = RewardSettings();
+    test('la configuración arranca apagada y sin multiplicar', () {
+      final settings = RewardSettings();
 
-        expect(settings.enabled, isFalse);
-        expect(settings.inactivityMonths, 12);
-        expect(settings.vipMultiplierPercent, 100);
-        expect(settings.pointsName, 'puntos');
-      },
-    );
+      expect(settings.enabled, isFalse);
+      expect(settings.vipMultiplierPercent, 100);
+      expect(settings.pointsName, 'puntos');
+    });
+
+    test('"nunca vence" se puede guardar', () async {
+      final saved = await RewardSettings.db.insertRow(
+        session,
+        RewardSettings(inactivityMonths: null),
+      );
+
+      expect(
+        (await RewardSettings.db.findById(
+          session,
+          saved.id!,
+        ))!.inactivityMonths,
+        isNull,
+      );
+    });
   });
 }

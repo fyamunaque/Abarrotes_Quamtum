@@ -9,9 +9,9 @@ fields:
   ### puntos. Apagado, el saldo se conserva y los vales ya dados sirven.
   enabled: bool, default=false
   ### Meses sin actividad para que venza todo el saldo (de 1 a 60). Null:
-  ### nunca vence. Ojo: el constructor pone 12 si no se pasa; para dejarlo
-  ### en null, copyWith(inactivityMonths: null).
-  inactivityMonths: int?, default=12
+  ### nunca vence. Sin valor por defecto en el modelo (con uno, el null no se
+  ### podría guardar): sin fila guardada, RewardLedger.settings usa 12.
+  inactivityMonths: int?
   ### El multiplicador de los VIP, en porcentaje (de 100 a 500): 150 es ×1,5.
   vipMultiplierPercent: int, default=100
   ### Cómo se llaman los puntos para el cliente, en plural.

@@ -1738,7 +1738,6 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnType: _isp.ColumnType.bigint,
           isNullable: true,
           dartType: 'int?',
-          columnDefault: '12',
         ),
         _isp.ColumnDefinition(
           name: 'vipMultiplierPercent',

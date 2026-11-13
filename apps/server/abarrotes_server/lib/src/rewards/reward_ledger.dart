@@ -1,0 +1,210 @@
+import 'package:serverpod/serverpod.dart';
+
+import '../generated/protocol.dart';
+import 'referral_code.dart';
+
+/// Los puntos de cada cliente: su cuenta (creada la primera vez que hace
+/// falta), el libro de movimientos y el vencimiento por inactividad.
+///
+/// Todo lo que mueve el saldo bloquea la fila de la cuenta: dos movimientos
+/// del mismo cliente van de a uno. Por eso un movimiento con
+/// `idempotencyKey` (un pedido, un hito, un referido) se busca antes de
+/// escribirlo; el índice único es el respaldo.
+class RewardLedger {
+  RewardLedger({DateTime Function()? now, String Function()? newCode})
+    : _now = now ?? DateTime.now,
+      _newCode = newCode ?? randomRewardCode;
+
+  final DateTime Function() _now;
+  final String Function() _newCode;
+
+  /// Cuántas veces se prueba otro código si el elegido ya existe.
+  static const _codeAttempts = 10;
+
+  /// La configuración. Si todavía no se guardó ninguna, la de por defecto
+  /// ([defaultRewardSettings]), sin escribirla.
+  Future<RewardSettings> settings(
+    Session session, {
+    Transaction? transaction,
+  }) async =>
+      await RewardSettings.db.findFirstRow(
+        session,
+        transaction: transaction,
+      ) ??
+      defaultRewardSettings();
+
+  /// La cuenta de [userId], creada si no existe, con el vencimiento ya
+  /// aplicado. Con [lock], queda bloqueada hasta el fin de [transaction].
+  Future<RewardAccount> account(
+    Session session,
+    UuidValue userId, {
+    required Transaction transaction,
+    bool lock = false,
+  }) async {
+    var account =
+        await _find(session, userId, transaction, lock: lock) ??
+        await _create(session, userId, transaction);
+    final settings = await this.settings(session, transaction: transaction);
+    if (!_expired(account, settings)) return account;
+    // Para vencer hay que tenerla bloqueada: si no, dos lecturas a la vez
+    // vencerían el mismo saldo dos veces.
+    if (!lock) {
+      account = (await _find(session, userId, transaction, lock: true))!;
+      if (!_expired(account, settings)) return account;
+    }
+    await RewardPointEntry.db.insertRow(
+      session,
+      RewardPointEntry(
+        userId: userId,
+        points: -account.balance,
+        kind: RewardEntryKind.expired,
+        createdAt: _now().toUtc(),
+      ),
+      transaction: transaction,
+    );
+    // El vencimiento no cuenta como actividad.
+    return RewardAccount.db.updateRow(
+      session,
+      account.copyWith(balance: 0),
+      transaction: transaction,
+    );
+  }
+
+  /// Escribe un movimiento de [points] (positivos o negativos) y mueve el
+  /// saldo y la última actividad. Devuelve los puntos escritos: 0 si ya
+  /// había un movimiento con [idempotencyKey], sin tocar nada.
+  Future<int> credit(
+    Session session, {
+    required UuidValue userId,
+    required int points,
+    required RewardEntryKind kind,
+    required Transaction transaction,
+    String? idempotencyKey,
+    UuidValue? ruleId,
+    UuidValue? orderId,
+    String? staffEmail,
+    String? reason,
+  }) async {
+    final account = await this.account(
+      session,
+      userId,
+      transaction: transaction,
+      lock: true,
+    );
+    if (idempotencyKey != null &&
+        await RewardPointEntry.db.findFirstRow(
+              session,
+              where: (entry) => entry.idempotencyKey.equals(idempotencyKey),
+              transaction: transaction,
+            ) !=
+            null) {
+      return 0;
+    }
+    if (points == 0) return 0;
+    final now = _now().toUtc();
+    await RewardPointEntry.db.insertRow(
+      session,
+      RewardPointEntry(
+        userId: userId,
+        points: points,
+        kind: kind,
+        ruleId: ruleId,
+        orderId: orderId,
+        staffEmail: staffEmail,
+        reason: reason,
+        idempotencyKey: idempotencyKey,
+        createdAt: now,
+      ),
+      transaction: transaction,
+    );
+    await RewardAccount.db.updateRow(
+      session,
+      account.copyWith(balance: account.balance + points, lastActivityAt: now),
+      transaction: transaction,
+    );
+    return points;
+  }
+
+  /// Cuándo vence el saldo de [account] si no tiene actividad: null si no
+  /// vence (sin saldo, sin [RewardSettings.inactivityMonths] o con el
+  /// módulo apagado, cuando no hay cómo tener actividad).
+  DateTime? expiresAt(RewardAccount account, RewardSettings settings) {
+    final months = settings.inactivityMonths;
+    if (months == null || !settings.enabled || account.balance <= 0) {
+      return null;
+    }
+    return _addMonths(account.lastActivityAt.toUtc(), months);
+  }
+
+  bool _expired(RewardAccount account, RewardSettings settings) {
+    final at = expiresAt(account, settings);
+    return at != null && !_now().toUtc().isBefore(at);
+  }
+
+  Future<RewardAccount?> _find(
+    Session session,
+    UuidValue userId,
+    Transaction transaction, {
+    required bool lock,
+  }) => RewardAccount.db.findFirstRow(
+    session,
+    where: (account) => account.userId.equals(userId),
+    lockMode: lock ? LockMode.forUpdate : null,
+    transaction: transaction,
+  );
+
+  /// La crea dentro de un savepoint: si otra petición la creó a la vez (o
+  /// el código salió repetido), se deshace solo ese intento y se lee la que
+  /// quedó.
+  Future<RewardAccount> _create(
+    Session session,
+    UuidValue userId,
+    Transaction transaction,
+  ) async {
+    for (var attempt = 0; attempt < _codeAttempts; attempt++) {
+      final savepoint = await transaction.createSavepoint();
+      try {
+        final created = await RewardAccount.db.insertRow(
+          session,
+          RewardAccount(
+            userId: userId,
+            lastActivityAt: _now().toUtc(),
+            referralCode: _newCode(),
+          ),
+          transaction: transaction,
+        );
+        await savepoint.release();
+        return created;
+      } on DatabaseUniqueViolationException {
+        await savepoint.rollback();
+        final existing = await _find(session, userId, transaction, lock: false);
+        if (existing != null) return existing;
+        // Si no, el que chocó fue el código: se prueba con otro.
+      }
+    }
+    throw StateError('No se pudo crear la cuenta de puntos de $userId');
+  }
+}
+
+/// La configuración antes de guardar ninguna: apagada, con vencimiento a los
+/// 12 meses sin actividad y sin multiplicador VIP.
+RewardSettings defaultRewardSettings() => RewardSettings(inactivityMonths: 12);
+
+/// [from] más [months] meses, con el día ajustado al último del mes si no
+/// existe (31 de enero + 1 mes = 28 de febrero).
+DateTime _addMonths(DateTime from, int months) {
+  final total = from.year * 12 + (from.month - 1) + months;
+  final year = total ~/ 12;
+  final month = total % 12 + 1;
+  final lastDay = DateTime.utc(year, month + 1, 0).day;
+  return DateTime.utc(
+    year,
+    month,
+    from.day > lastDay ? lastDay : from.day,
+    from.hour,
+    from.minute,
+    from.second,
+    from.millisecond,
+    from.microsecond,
+  );
+}
