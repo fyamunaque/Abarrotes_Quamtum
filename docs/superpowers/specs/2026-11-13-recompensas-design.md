@@ -73,9 +73,10 @@ del personal no se multiplican.
 ### Hitos
 
 - **`signup`:** al crear la cuenta en la plataforma, si la regla está activa en ese momento.
-- **`profileComplete`:** la primera vez que la cuenta tiene teléfono, DNI y dirección. Se revisa al
-  guardar la cuenta y al abrir "Mis recompensas", así lo reciben también las cuentas que ya estaban
-  completas antes del módulo.
+- **`profileComplete`:** la primera vez que la cuenta tiene celular y DNI. La dirección no cuenta: el
+  cliente no la guarda en su cuenta (`PATCH /users/me` acepta celular, DNI y términos), sino en cada
+  pedido. Se revisa al guardar la cuenta y al abrir "Mis recompensas", así lo reciben también las
+  cuentas que ya estaban completas antes del módulo.
 - **`firstOrder`:** al entregarse el primer pedido del cliente.
 
 Cada hito se da una sola vez por cliente, aunque después se desactive y se vuelva a activar la regla.
