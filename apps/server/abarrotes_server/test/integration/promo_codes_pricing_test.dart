@@ -50,7 +50,7 @@ void main() {
       int quantity, {
       PromotionsService? pricing,
     }) async {
-      final (:cart, products: _) =
+      final (:cart, products: _, pointsEstimate: _) =
           await OrdersService(
             pricing: pricing ?? _pricing(),
             now: () => testNow,

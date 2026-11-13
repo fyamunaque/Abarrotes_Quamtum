@@ -1,0 +1,127 @@
+// El modelo Order choca con la clase Order (orderBy) de Serverpod.
+import 'package:serverpod/serverpod.dart' hide Order;
+
+import '../generated/protocol.dart';
+import '../orders/order_events.dart';
+import 'points_calculator.dart';
+import 'reward_ledger.dart';
+import 'rewards_push.dart';
+import 'vip_status.dart';
+
+/// Lo que las recompensas hacen con los pedidos (ver [OrderEvents]): al
+/// entregarse, acreditan los puntos de compra; la cotización los estima.
+class RewardsOrderEvents implements OrderEvents {
+  RewardsOrderEvents({
+    required this._ledger,
+    required this._vips,
+    required this._push,
+  });
+
+  final RewardLedger _ledger;
+  final VipStatus _vips;
+  final RewardsPush _push;
+
+  /// Las reglas que pueden dar puntos de compra.
+  static const _purchaseTypes = {
+    RewardRuleType.purchase,
+    RewardRuleType.productBonus,
+    RewardRuleType.categoryBonus,
+    RewardRuleType.campaign,
+  };
+
+  @override
+  Future<int> estimatePoints(
+    Session session, {
+    required UuidValue? customerId,
+    required List<PointsLine> lines,
+    required int totalCents,
+    required DateTime placedAt,
+  }) async {
+    if (customerId == null) return 0;
+    final settings = await _ledger.settings(session);
+    if (!settings.enabled) return 0;
+    return _points(
+      session,
+      settings,
+      customerId: customerId,
+      lines: lines,
+      totalCents: totalCents,
+      at: placedAt,
+    );
+  }
+
+  @override
+  Future<int> delivered(
+    Session session,
+    Order order,
+    List<PointsLine> lines,
+    Transaction transaction,
+  ) async {
+    final settings = await _ledger.settings(session, transaction: transaction);
+    if (!settings.enabled) return 0;
+    final points = await _points(
+      session,
+      settings,
+      customerId: order.customerId,
+      lines: lines,
+      totalCents: order.totalCents,
+      at: order.createdAt,
+      transaction: transaction,
+    );
+    if (points <= 0) return 0;
+    return _ledger.credit(
+      session,
+      userId: order.customerId,
+      points: points,
+      kind: RewardEntryKind.earned,
+      idempotencyKey: 'order:${order.id}',
+      orderId: order.id,
+      transaction: transaction,
+    );
+  }
+
+  @override
+  Future<void> cancelled(
+    Session session,
+    Order order,
+    Transaction transaction,
+  ) async {}
+
+  @override
+  void announce(Order order) => _push.announce(order);
+
+  Future<int> _points(
+    Session session,
+    RewardSettings settings, {
+    required UuidValue customerId,
+    required List<PointsLine> lines,
+    required int totalCents,
+    required DateTime at,
+    Transaction? transaction,
+  }) async {
+    final rules = await RewardRule.db.find(
+      session,
+      where: (rule) =>
+          rule.active.equals(true) & rule.type.inSet(_purchaseTypes),
+      transaction: transaction,
+    );
+    if (rules.isEmpty) return 0;
+    final customer = await User.db.findById(
+      session,
+      customerId,
+      transaction: transaction,
+    );
+    final isVip =
+        settings.vipMultiplierPercent != 100 &&
+        customer != null &&
+        await _vips.isActiveVip(session, customer.email);
+    return pointsForOrder(
+      rules: rules,
+      lines: lines,
+      totalCents: totalCents,
+      at: at,
+      vipMultiplierPercent: settings.vipMultiplierPercent,
+      isVip: isVip,
+    );
+  }
+}

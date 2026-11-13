@@ -10,6 +10,7 @@ import '../generated/protocol.dart' hide AuditLogRepository;
 import '../inventory/inventory_service.dart';
 import '../promotions/promotion_engine.dart';
 import '../promotions/promotion_pricing.dart';
+import 'order_events.dart';
 import '../staff/audit_log_repository.dart';
 import 'order_number.dart';
 import 'order_status_notifier.dart';
@@ -63,6 +64,7 @@ class OrdersService {
     this._pickupCode = randomPickupCode,
     this._notifier = const NoOrderStatusNotifier(),
     this._audit = const DbAuditLogRepository(),
+    this._events = const NoOrderEvents(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -73,6 +75,10 @@ class OrdersService {
 
   /// La bitácora del equipo: ahí queda un pedido entregado sin su código.
   final AuditLogRepository _audit;
+
+  /// Las recompensas: al entregarse un pedido dan sus puntos, y la
+  /// cotización los estima.
+  final OrderEvents _events;
   final DateTime Function() _now;
 
   /// Cuántos códigos se prueban antes de rendirse: con mil millones
@@ -318,7 +324,10 @@ class OrdersService {
   /// productos que no existen o están de baja no entran y van en los
   /// avisos. Devuelve también los productos (comprados y de regalo), para
   /// mostrarlos.
-  Future<({PricedCart cart, Map<UuidValue, Product> products})> quote(
+  Future<
+    ({PricedCart cart, Map<UuidValue, Product> products, int pointsEstimate})
+  >
+  quote(
     Session session, {
     required Shopper shopper,
     UuidValue? customerId,
@@ -375,12 +384,29 @@ class OrdersService {
         ))
           gift.id!: gift,
     };
+    final cart = PricedCart(
+      lines: priced.lines,
+      notices: [...notices, ...priced.notices],
+    );
     return (
-      cart: PricedCart(
-        lines: priced.lines,
-        notices: [...notices, ...priced.notices],
-      ),
+      cart: cart,
       products: products,
+      pointsEstimate: await _events.estimatePoints(
+        session,
+        customerId: customerId,
+        lines: [
+          for (final line in cart.lines)
+            (
+              productId: line.productId,
+              categoryId: products[line.productId]!.categoryId,
+              quantity: line.quantity,
+              lineTotalCents: line.lineTotalCents,
+              isGift: line.isGift,
+            ),
+        ],
+        totalCents: cart.totalCents,
+        placedAt: _now().toUtc(),
+      ),
     );
   }
 
@@ -541,6 +567,16 @@ class OrdersService {
         level: LogLevel.warning,
       );
     }
+    if (changed.status == OrderStatus.delivered) {
+      try {
+        _events.announce(changed);
+      } on Object catch (error) {
+        session.log(
+          'No se pudo avisar de los puntos del pedido ${changed.id}: $error',
+          level: LogLevel.warning,
+        );
+      }
+    }
     return changed;
   }
 
@@ -626,8 +662,25 @@ class OrdersService {
           transaction: transaction,
         );
       }
+      if (next == OrderStatus.delivered) {
+        // Los puntos, en la misma transacción: si algo falla, el pedido no
+        // queda entregado sin ellos.
+        final points = await _events.delivered(
+          session,
+          entered,
+          await _pointsLines(session, order.id!, transaction),
+          transaction,
+        );
+        await Order.db.updateRow(
+          session,
+          entered.copyWith(pointsEarned: points),
+          columns: (order) => [order.pointsEarned],
+          transaction: transaction,
+        );
+      }
       if (next == OrderStatus.cancelled) {
         await _returnStock(session, order, by, transaction);
+        await _events.cancelled(session, entered, transaction);
       }
 
       return (await Order.db.findById(
@@ -638,6 +691,28 @@ class OrdersService {
       ))!;
     });
   }
+
+  /// Las líneas de [orderId] como las piden las recompensas, con la
+  /// categoría de cada producto.
+  Future<List<PointsLine>> _pointsLines(
+    Session session,
+    UuidValue orderId,
+    Transaction transaction,
+  ) async => [
+    for (final item in await OrderItem.db.find(
+      session,
+      where: (item) => item.orderId.equals(orderId),
+      include: OrderItem.include(product: Product.include()),
+      transaction: transaction,
+    ))
+      (
+        productId: item.productId,
+        categoryId: item.product!.categoryId,
+        quantity: item.quantity,
+        lineTotalCents: item.lineTotalCents,
+        isGift: item.isGift,
+      ),
+  ];
 
   /// Una entrada de inventario por cada línea del pedido. Van por producto en
   /// orden fijo para que dos cancelaciones simultáneas bloqueen las filas en
