@@ -1,8 +1,13 @@
-import 'package:serverpod/serverpod.dart';
+// El modelo Order choca con la clase Order (orderBy) de Serverpod.
+import 'package:serverpod/serverpod.dart' hide Order;
 
+import '../common/pagination.dart';
 import '../generated/protocol.dart';
 import 'points_calculator.dart';
 import 'referral_code.dart';
+
+/// Un movimiento del historial, con el número del pedido si vino de uno.
+typedef RewardEntryRow = ({RewardPointEntry entry, int? orderNumber});
 
 /// Los puntos de cada cliente: su cuenta (creada la primera vez que hace
 /// falta), el libro de movimientos y el vencimiento por inactividad.
@@ -209,6 +214,38 @@ class RewardLedger {
       if (ruleAppliesOn(rule, now)) return rule;
     }
     return null;
+  }
+
+  /// Los movimientos de [userId], el más nuevo primero, de a [page], con el
+  /// número del pedido de los que vinieron de uno.
+  Future<(List<RewardEntryRow>, int)> entries(
+    Session session,
+    UuidValue userId,
+    PageQuery page,
+  ) async {
+    Expression where(RewardPointEntryTable entry) =>
+        entry.userId.equals(userId);
+    final rows = await RewardPointEntry.db.find(
+      session,
+      where: where,
+      orderByList: (entry) => [entry.createdAt.desc(), entry.id.desc()],
+      limit: page.limit,
+      offset: page.offset,
+    );
+    final total = await RewardPointEntry.db.count(session, where: where);
+    final orderIds = {for (final row in rows) ?row.orderId};
+    final numbers = {
+      if (orderIds.isNotEmpty)
+        for (final order in await Order.db.find(
+          session,
+          where: (order) => order.id.inSet(orderIds),
+        ))
+          order.id!: order.number,
+    };
+    return (
+      [for (final row in rows) (entry: row, orderNumber: numbers[row.orderId])],
+      total,
+    );
   }
 
   /// Cuándo vence el saldo de [account] si no tiene actividad: null si no

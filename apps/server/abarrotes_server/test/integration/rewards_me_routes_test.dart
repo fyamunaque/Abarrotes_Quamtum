@@ -1,8 +1,10 @@
 // El modelo Order choca con la clase Order (orderBy) de Serverpod.
 import 'package:abarrotes_server/src/generated/protocol.dart';
 import 'package:abarrotes_server/src/rewards/reward_ledger.dart';
+import 'package:abarrotes_server/src/rewards/rewards_admin_service.dart';
 import 'package:abarrotes_server/src/rewards/rewards_routes.dart';
 import 'package:abarrotes_server/src/rewards/rewards_service.dart';
+import 'package:abarrotes_server/src/staff/audit_log_repository.dart';
 import 'package:abarrotes_server/src/vip/vip_service.dart';
 import 'package:serverpod/serverpod.dart' hide Order;
 import 'package:test/test.dart';
@@ -31,6 +33,10 @@ void main() {
         rewardsRoutes(
           RewardsService(ledger: ledger, vips: const VipService()),
           testGuards(google),
+          admin: RewardsAdminService(
+            ledger: ledger,
+            audit: const DbAuditLogRepository(),
+          ),
         ),
       );
       client = TestClient(server, google);

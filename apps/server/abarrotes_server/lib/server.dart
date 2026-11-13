@@ -37,6 +37,7 @@ import 'src/push/google_access_tokens.dart';
 import 'src/push/push_sender.dart';
 import 'src/rewards/reward_ledger.dart';
 import 'src/rewards/rewards_account_events.dart';
+import 'src/rewards/rewards_admin_service.dart';
 import 'src/rewards/rewards_order_events.dart';
 import 'src/rewards/rewards_push.dart';
 import 'src/rewards/rewards_routes.dart';
@@ -162,7 +163,14 @@ void run(List<String> args) async {
       shoppers: shoppers,
     ),
     ...vipRoutes(vips, guards),
-    ...rewardsRoutes(RewardsService(ledger: ledger, vips: vips), guards),
+    ...rewardsRoutes(
+      RewardsService(ledger: ledger, vips: vips),
+      guards,
+      admin: RewardsAdminService(
+        ledger: ledger,
+        audit: const DbAuditLogRepository(),
+      ),
+    ),
     ...staffRoutes(
       roles: const RolesService(),
       staff: const StaffService(),

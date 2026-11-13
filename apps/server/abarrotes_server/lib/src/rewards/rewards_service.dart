@@ -19,9 +19,6 @@ typedef RewardsMe = ({
   bool isVip,
 });
 
-/// Un movimiento del historial, con el número del pedido si vino de uno.
-typedef RewardEntryRow = ({RewardPointEntry entry, int? orderNumber});
-
 /// Las recompensas de cada cliente: su saldo, su historial y quién lo invitó.
 class RewardsService {
   RewardsService({required this._ledger, required this._vips});
@@ -55,31 +52,7 @@ class RewardsService {
     Session session,
     User user,
     PageQuery page,
-  ) async {
-    Expression where(RewardPointEntryTable entry) =>
-        entry.userId.equals(user.id);
-    final rows = await RewardPointEntry.db.find(
-      session,
-      where: where,
-      orderByList: (entry) => [entry.createdAt.desc(), entry.id.desc()],
-      limit: page.limit,
-      offset: page.offset,
-    );
-    final total = await RewardPointEntry.db.count(session, where: where);
-    final orderIds = {for (final row in rows) ?row.orderId};
-    final numbers = {
-      if (orderIds.isNotEmpty)
-        for (final order in await Order.db.find(
-          session,
-          where: (order) => order.id.inSet(orderIds),
-        ))
-          order.id!: order.number,
-    };
-    return (
-      [for (final row in rows) (entry: row, orderNumber: numbers[row.orderId])],
-      total,
-    );
-  }
+  ) => _ledger.entries(session, user.id!, page);
 
   /// Guarda que a [user] lo invitó el dueño de [code]: una sola vez, antes
   /// de su primer pedido, sin su propio código y sin invitarse mutuamente.
