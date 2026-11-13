@@ -54,9 +54,13 @@ abstract final class Routes {
     queryParameters: {'from': from, 'seccion': 'codigos'},
   ).toString();
 
+  /// "Mis recompensas": el saldo, el historial y el código para invitar.
+  /// Pide haber ingresado.
+  static const myRewards = '/recompensas';
+
   /// Si [path] pide una cuenta (cualquier rol).
   static bool needsAccount(String path) =>
-      path == myOrders || path == myAccount;
+      path == myOrders || path == myAccount || path == myRewards;
 
   /// Grupo protegido: solo el personal, y cada sección con su permiso (ver
   /// route_guard.dart).

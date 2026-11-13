@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../rewards/rewards_providers.dart';
 import '../../router/routes.dart';
 import '../../session/session.dart';
 import '../../session/session_provider.dart';
@@ -19,6 +20,10 @@ import 'auth_form.dart';
 /// la cuenta igual queda creada: lo escrito y el error pasan a "Mi cuenta"
 /// ([pendingProfileProvider]), adonde lleva el ingreso de una cuenta
 /// incompleta.
+///
+/// Con un código de invitación, después guarda quién invitó
+/// (`POST /rewards/me/referrer`); si el código no sirve, la cuenta igual
+/// queda creada y un aviso dice que se puede escribir en Mis recompensas.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -33,6 +38,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _dni = TextEditingController();
   final _password = TextEditingController();
   final _repeat = TextEditingController();
+  final _invite = TextEditingController();
   bool _acceptedTerms = false;
 
   @override
@@ -44,6 +50,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _dni,
       _password,
       _repeat,
+      _invite,
     ]) {
       controller.dispose();
     }
@@ -51,12 +58,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<SessionUser> _register() async {
+    // El aviso sale después de dejar esta pantalla.
+    final messenger = ScaffoldMessenger.of(context);
     final session = ref.read(sessionProvider.notifier);
     final user = await session.register(
       name: _name.text,
       email: _email.text,
       password: _password.text,
     );
+    await _saveInvite(messenger);
     final phone = _phone.text.trim();
     final dni = _dni.text.trim();
     try {
@@ -72,6 +82,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         error: errorMessage(error, 'No se pudieron guardar tus datos.'),
       ));
       return user;
+    }
+  }
+
+  /// Guarda quién invitó a la cuenta nueva, si se escribió un código. Si no
+  /// sirve, la cuenta sigue: lo dice [messenger].
+  Future<void> _saveInvite(ScaffoldMessengerState messenger) async {
+    final code = _invite.text.trim();
+    if (code.isEmpty) return;
+    try {
+      await ref.read(rewardsRepositoryProvider).setReferrer(code);
+      ref.invalidate(rewardsMeProvider);
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'No pudimos usar tu código de invitación: '
+            '${errorMessage(error, 'no se pudo guardar')}. Puedes escribirlo '
+            'en Mis recompensas.',
+          ),
+        ),
+      );
     }
   }
 
@@ -94,6 +125,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         EmailField(controller: _email),
         PhoneField(controller: _phone),
         DniField(controller: _dni),
+        TextFormField(
+          controller: _invite,
+          decoration: const InputDecoration(
+            labelText: 'Código de invitación (opcional)',
+            prefixIcon: Icon(Icons.redeem_outlined),
+          ),
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+        ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

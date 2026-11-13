@@ -26,6 +26,7 @@ import '../features/catalog/catalog_screen.dart';
 import '../features/catalog/product_detail_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/orders/my_orders_screen.dart';
+import '../features/rewards/my_rewards_screen.dart';
 import '../features/shared/not_found_screen.dart';
 import '../features/showcase/showcase_screen.dart';
 import '../session/session_provider.dart';
@@ -91,6 +92,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           from: state.uri.queryParameters['from'],
           codesFirst: state.uri.queryParameters['seccion'] == 'codigos',
         ),
+      ),
+      GoRoute(
+        path: Routes.myRewards,
+        builder: (_, _) => const MyRewardsScreen(),
       ),
       // Solo en debug: en los builds de release esta ruta no existe.
       if (kDebugMode)

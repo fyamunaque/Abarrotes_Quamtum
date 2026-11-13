@@ -1135,6 +1135,9 @@ class FakeOrderRepository implements OrderRepository {
   /// Si no es null, `quote` falla con esto.
   ApiFailure? quoteFailure;
 
+  /// Los puntos de recompensas que dice la cotización por defecto.
+  int pointsEstimate = 0;
+
   @override
   Future<Quote> quote(List<QuoteLineRequest> lines, {String? idToken}) async {
     quotes.add((lines, idToken));
@@ -1159,6 +1162,7 @@ class FakeOrderRepository implements OrderRepository {
       discountCents: 0,
       totalCents: total,
       requested: lines,
+      pointsEstimate: pointsEstimate,
     );
   }
 

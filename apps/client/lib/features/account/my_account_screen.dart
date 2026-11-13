@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../common/api_client.dart';
 import '../../legal/legal_texts.dart';
+import '../../rewards/rewards_providers.dart';
+import '../../router/routes.dart';
 import '../../session/session.dart';
 import '../../session/session_provider.dart';
 import '../shared/brand.dart';
 import '../shared/error_message.dart';
 import '../shared/info_line.dart';
+import '../rewards/points_format.dart';
 import 'my_codes_section.dart';
 import 'pending_profile.dart';
 import 'profile_fields.dart';
@@ -165,6 +168,7 @@ class _MyAccountScreenState extends ConsumerState<MyAccountScreen> {
                       Text(user.name, style: theme.textTheme.titleMedium),
                       Text(user.email, style: muted),
                       const SizedBox(height: 16),
+                      const _RewardsLink(),
                       if (!user.profileComplete) ...[
                         const _IncompleteNote(),
                         const SizedBox(height: 16),
@@ -220,6 +224,35 @@ class _MyAccountScreenState extends ConsumerState<MyAccountScreen> {
                 if (!widget.codesFirst) ...[const Divider(height: 48), codes],
               ],
             ),
+    );
+  }
+}
+
+/// "Mis recompensas", con el saldo, si están encendidas. Lleva a
+/// /recompensas.
+class _RewardsLink extends ConsumerWidget {
+  const _RewardsLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(rewardsMeProvider).value;
+    if (me == null || !me.enabled) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card.outlined(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.redeem_outlined),
+          title: const Text('Mis recompensas'),
+          subtitle: Text.rich(
+            TextSpan(text: '${formatPoints(me.balance)} ${me.pointsName}'),
+            style: text.bodyMedium,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go(Routes.myRewards),
+        ),
+      ),
     );
   }
 }

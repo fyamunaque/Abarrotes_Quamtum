@@ -9,6 +9,7 @@ import '../../cart/checkout_provider.dart';
 import '../../common/money.dart';
 import '../../orders/fulfillment.dart';
 import '../../orders/order.dart';
+import '../../rewards/rewards_providers.dart';
 import '../../router/routes.dart';
 import '../../session/session.dart';
 import '../../session/session_provider.dart';
@@ -156,6 +157,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           discountCents: quote?.discountCents ?? 0,
           totalCents: totalCents,
         ),
+        if (quote?.pointsEstimate case final points? when points > 0)
+          _PointsNote(points),
         const SizedBox(height: 24),
         _Checkout(
           formKey: _formKey,
@@ -729,6 +732,26 @@ class _EmptyCart extends StatelessWidget {
             child: const Text('Ver el catálogo'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Debajo del ticket: cuántos puntos daría el pedido al recibirlo (lo
+/// estima el servidor en la cotización).
+class _PointsNote extends ConsumerWidget {
+  const _PointsNote(this.points);
+
+  final int points;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(rewardsMeProvider).value?.pointsName ?? 'puntos';
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: InfoLine(
+        icon: Icons.redeem_outlined,
+        text: 'Con este pedido ganas unos $points $name al recibirlo.',
       ),
     );
   }

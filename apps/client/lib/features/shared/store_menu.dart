@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../config/app_version.dart';
+import '../../rewards/rewards_providers.dart';
 import '../../router/routes.dart';
 import '../../session/session.dart';
 import '../../session/session_provider.dart';
@@ -10,7 +11,7 @@ import 'appearance_controls.dart';
 import 'brand.dart';
 
 /// Qué sección de la tienda es [location]: la de la barra y el menú.
-enum StoreSection { home, catalog, promotions, myOrders, myAccount }
+enum StoreSection { home, catalog, promotions, myOrders, myAccount, myRewards }
 
 StoreSection? storeSectionOf(Uri location) => switch (location.path) {
   '/' => StoreSection.home,
@@ -20,6 +21,7 @@ StoreSection? storeSectionOf(Uri location) => switch (location.path) {
   final path when path.startsWith('/producto/') => StoreSection.catalog,
   '/mis-pedidos' => StoreSection.myOrders,
   '/mi-cuenta' => StoreSection.myAccount,
+  '/recompensas' => StoreSection.myRewards,
   _ => null,
 };
 
@@ -29,7 +31,8 @@ Uri? currentStoreLocation(BuildContext context) =>
 
 /// El menú de la tienda en el teléfono (el botón de la izquierda de la
 /// barra): el logo y el saludo, las secciones, y la cuenta: Mis pedidos, Mi
-/// cuenta, el panel (para el personal) e Ingresar o Salir.
+/// cuenta, Mis recompensas (si están encendidas), el panel (para el
+/// personal) e Ingresar o Salir.
 class StoreMenu extends ConsumerWidget {
   const StoreMenu({super.key});
 
@@ -45,6 +48,8 @@ class StoreMenu extends ConsumerWidget {
       null => null,
     };
     final text = Theme.of(context).textTheme;
+    // Solo con cuenta: sin cuenta, el provider da null sin pedir nada.
+    final rewardsOn = ref.watch(rewardsMeProvider).value?.enabled ?? false;
 
     Widget item(
       IconData icon,
@@ -108,6 +113,13 @@ class StoreMenu extends ConsumerWidget {
                 Routes.myAccount,
                 StoreSection.myAccount,
               ),
+              if (rewardsOn)
+                item(
+                  Icons.redeem_outlined,
+                  'Mis recompensas',
+                  Routes.myRewards,
+                  StoreSection.myRewards,
+                ),
               if (user.role.isStaff)
                 item(
                   Icons.space_dashboard_outlined,

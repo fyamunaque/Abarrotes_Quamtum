@@ -553,6 +553,13 @@ class _OrderCard extends StatelessWidget {
             },
             const SizedBox(height: 16),
             OrderLines(order: order),
+            if (order.pointsEarned case final points? when points > 0) ...[
+              const SizedBox(height: 12),
+              InfoLine(
+                icon: Icons.redeem_outlined,
+                text: 'Ganaste $points puntos',
+              ),
+            ],
           ],
         ),
       ),

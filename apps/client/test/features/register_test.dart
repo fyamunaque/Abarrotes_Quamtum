@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:neils/app.dart';
 import 'package:neils/auth/auth_providers.dart';
 import 'package:neils/features/auth/auth_form.dart';
+import 'package:neils/rewards/rewards_providers.dart';
 import 'package:neils/router/router.dart';
 
 import '../fakes.dart';
@@ -17,10 +18,12 @@ void main() {
 
   late FakeAuthRepository auth;
   late FakeUserRepository users;
+  late FakeRewardsRepository rewards;
 
   setUp(() {
     auth = FakeAuthRepository();
     users = FakeUserRepository(auth);
+    rewards = FakeRewardsRepository();
   });
 
   Future<GoRouter> pumpApp(WidgetTester tester) async {
@@ -32,6 +35,7 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(auth),
           userRepositoryProvider.overrideWithValue(users),
+          rewardsRepositoryProvider.overrideWithValue(rewards),
         ],
         child: const NeilsApp(),
       ),
@@ -117,6 +121,56 @@ void main() {
     expect(user.phone, '987654321');
     expect(user.dni, '45678912');
     expect(user.profileComplete, isTrue);
+  });
+
+  group('el código de invitación', () {
+    final invite = find.widgetWithText(
+      TextFormField,
+      'Código de invitación (opcional)',
+    );
+
+    testWidgets('se guarda al crear la cuenta', (tester) async {
+      final router = await pumpApp(tester);
+      await fill(tester);
+      await tester.ensureVisible(invite);
+      await tester.enterText(invite, ' beto2345 ');
+      await submit(tester);
+
+      expect(location(router), '/catalogo');
+      expect(rewards.referrers, ['BETO2345']);
+    });
+
+    testWidgets('uno que no existe no impide crear la cuenta', (tester) async {
+      final router = await pumpApp(tester);
+      await fill(tester);
+      await tester.ensureVisible(invite);
+      await tester.enterText(invite, 'zzzz2222');
+      // Sin pumpAndSettle: el aviso se va solo a los 4 s, y la portada tarda
+      // en terminar de animarse.
+      final button = find.widgetWithText(FilledButton, 'Crear cuenta');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(location(router), '/catalogo');
+      expect(
+        find.text(
+          'No pudimos usar tu código de invitación: Ese código no existe. '
+          'Puedes escribirlo en Mis recompensas.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sin código, no se manda nada', (tester) async {
+      await pumpApp(tester);
+      await fill(tester);
+      await submit(tester);
+
+      expect(rewards.referrers, isEmpty);
+    });
   });
 
   testWidgets('sin DNI también: es opcional y dice para qué sirve', (

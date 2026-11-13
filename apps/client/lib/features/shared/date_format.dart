@@ -49,3 +49,25 @@ String formatElapsed(DateTime since, DateTime now) {
   }
   return 'hace ${elapsed.inDays} d';
 }
+
+const _months = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+/// "3 de marzo de 2027": la fecha de un instante en la hora del dispositivo,
+/// para una frase ("vencen el 3 de marzo de 2027").
+String formatLongDate(DateTime instant) {
+  final local = instant.toLocal();
+  return '${local.day} de ${_months[local.month - 1]} de ${local.year}';
+}
