@@ -26,6 +26,7 @@ abstract class OrderItem
     int? listUnitPriceCents,
     int? lineTotalCents,
     bool? isGift,
+    bool? fromReward,
     this.promotions,
     required this.orderId,
     this.order,
@@ -33,7 +34,8 @@ abstract class OrderItem
     this.product,
   }) : listUnitPriceCents = listUnitPriceCents ?? 0,
        lineTotalCents = lineTotalCents ?? 0,
-       isGift = isGift ?? false;
+       isGift = isGift ?? false,
+       fromReward = fromReward ?? false;
 
   factory OrderItem({
     _is.UuidValue? id,
@@ -42,6 +44,7 @@ abstract class OrderItem
     int? listUnitPriceCents,
     int? lineTotalCents,
     bool? isGift,
+    bool? fromReward,
     List<_iey7x119.AppliedPromotion>? promotions,
     required _is.UuidValue orderId,
     _ij3i88ow.Order? order,
@@ -61,6 +64,9 @@ abstract class OrderItem
       isGift: jsonSerialization['isGift'] == null
           ? null
           : _is.BoolJsonExtension.fromJson(jsonSerialization['isGift']),
+      fromReward: jsonSerialization['fromReward'] == null
+          ? null
+          : _is.BoolJsonExtension.fromJson(jsonSerialization['fromReward']),
       promotions: jsonSerialization['promotions'] == null
           ? null
           : _i1p9jj0z.Protocol().deserialize<List<_iey7x119.AppliedPromotion>>(
@@ -109,6 +115,10 @@ abstract class OrderItem
   /// Una línea de regalo (a S/ 0) de una promoción de regalo.
   bool isGift;
 
+  /// Un regalo que puso un vale de recompensas (producto gratis): también
+  /// es isGift.
+  bool fromReward;
+
   /// Las promociones que se aplicaron, como foto (nombre y ahorro).
   List<_iey7x119.AppliedPromotion>? promotions;
 
@@ -133,6 +143,7 @@ abstract class OrderItem
     int? listUnitPriceCents,
     int? lineTotalCents,
     bool? isGift,
+    bool? fromReward,
     List<_iey7x119.AppliedPromotion>? promotions,
     _is.UuidValue? orderId,
     _ij3i88ow.Order? order,
@@ -149,6 +160,7 @@ abstract class OrderItem
       'listUnitPriceCents': listUnitPriceCents,
       'lineTotalCents': lineTotalCents,
       'isGift': isGift,
+      'fromReward': fromReward,
       if (promotions != null)
         'promotions': promotions?.toJson(valueToJson: (v) => v.toJson()),
       'orderId': orderId.toJson(),
@@ -168,6 +180,7 @@ abstract class OrderItem
       'listUnitPriceCents': listUnitPriceCents,
       'lineTotalCents': lineTotalCents,
       'isGift': isGift,
+      'fromReward': fromReward,
       if (promotions != null)
         'promotions': promotions?.toJson(
           valueToJson: (v) => v.toJsonForProtocol(),
@@ -223,6 +236,7 @@ class _OrderItemImpl extends OrderItem {
     int? listUnitPriceCents,
     int? lineTotalCents,
     bool? isGift,
+    bool? fromReward,
     List<_iey7x119.AppliedPromotion>? promotions,
     required _is.UuidValue orderId,
     _ij3i88ow.Order? order,
@@ -235,6 +249,7 @@ class _OrderItemImpl extends OrderItem {
          listUnitPriceCents: listUnitPriceCents,
          lineTotalCents: lineTotalCents,
          isGift: isGift,
+         fromReward: fromReward,
          promotions: promotions,
          orderId: orderId,
          order: order,
@@ -253,6 +268,7 @@ class _OrderItemImpl extends OrderItem {
     int? listUnitPriceCents,
     int? lineTotalCents,
     bool? isGift,
+    bool? fromReward,
     Object? promotions = _Undefined,
     _is.UuidValue? orderId,
     Object? order = _Undefined,
@@ -266,6 +282,7 @@ class _OrderItemImpl extends OrderItem {
       listUnitPriceCents: listUnitPriceCents ?? this.listUnitPriceCents,
       lineTotalCents: lineTotalCents ?? this.lineTotalCents,
       isGift: isGift ?? this.isGift,
+      fromReward: fromReward ?? this.fromReward,
       promotions: promotions is List<_iey7x119.AppliedPromotion>?
           ? promotions
           : this.promotions?.map((e0) => e0.copyWith()).toList(),
@@ -304,6 +321,11 @@ class OrderItemUpdateTable extends _is.UpdateTable<OrderItemTable> {
 
   _is.ColumnValue<bool, bool> isGift(bool value) => _is.ColumnValue(
     table.isGift,
+    value,
+  );
+
+  _is.ColumnValue<bool, bool> fromReward(bool value) => _is.ColumnValue(
+    table.fromReward,
     value,
   );
 
@@ -356,6 +378,11 @@ class OrderItemTable extends _is.Table<_is.UuidValue?> {
       this,
       hasDefault: true,
     );
+    fromReward = _is.ColumnBool(
+      'fromReward',
+      this,
+      hasDefault: true,
+    );
     promotions = _is.ColumnSerializable<List<_iey7x119.AppliedPromotion>>(
       'promotions',
       this,
@@ -388,6 +415,10 @@ class OrderItemTable extends _is.Table<_is.UuidValue?> {
 
   /// Una línea de regalo (a S/ 0) de una promoción de regalo.
   late final _is.ColumnBool isGift;
+
+  /// Un regalo que puso un vale de recompensas (producto gratis): también
+  /// es isGift.
+  late final _is.ColumnBool fromReward;
 
   /// Las promociones que se aplicaron, como foto (nombre y ahorro).
   late final _is.ColumnSerializable<List<_iey7x119.AppliedPromotion>>
@@ -435,6 +466,7 @@ class OrderItemTable extends _is.Table<_is.UuidValue?> {
     listUnitPriceCents,
     lineTotalCents,
     isGift,
+    fromReward,
     promotions,
     orderId,
     productId,

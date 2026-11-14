@@ -1,0 +1,15 @@
+### Qué da un premio del catálogo. El descuento de cada tipo está en
+### `rewards/voucher_discount.dart`.
+enum: RewardItemType
+serialized: byName
+default: discountFixed
+values:
+  ### Un descuento fijo en un pedido (`amountCents`).
+  - discountFixed
+  ### Un porcentaje del pedido (`percent`), con un tope opcional
+  ### (`maxDiscountCents`).
+  - discountPercent
+  ### Un producto gratis en un pedido (`product`, `quantity`).
+  - freeProduct
+  ### Un premio que se entrega en la tienda al mostrar el código.
+  - inStorePrize

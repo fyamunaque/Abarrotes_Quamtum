@@ -15,6 +15,8 @@ fields:
   ### El pedido que dio los puntos (sin relación: pedidos no depende de
   ### recompensas).
   orderId: UuidValue?
+  ### El vale de un canje o de una devolución.
+  voucher: RewardVoucher?, relation(optional, onDelete=Restrict, onUpdate=Cascade)
   ### Quién hizo el ajuste.
   staffEmail: String?
   ### El motivo de un ajuste.

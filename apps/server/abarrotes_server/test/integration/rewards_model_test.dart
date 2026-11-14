@@ -1,5 +1,5 @@
 import 'package:abarrotes_server/src/generated/protocol.dart';
-import 'package:serverpod/serverpod.dart';
+import 'package:serverpod/serverpod.dart' hide Order;
 import 'package:test/test.dart';
 
 import '../support/http_harness.dart';
@@ -81,6 +81,71 @@ void main() {
       expect(settings.enabled, isFalse);
       expect(settings.vipMultiplierPercent, 100);
       expect(settings.pointsName, 'puntos');
+    });
+
+    Future<RewardItem> item() => RewardItem.db.insertRow(
+      session,
+      RewardItem(
+        name: 'S/ 10 menos',
+        type: RewardItemType.discountFixed,
+        pointsCost: 100,
+        amountCents: 1000,
+        voucherValidityDays: 30,
+      ),
+    );
+
+    Future<RewardVoucher> voucher(User user, RewardItem item, String code) =>
+        RewardVoucher.db.insertRow(
+          session,
+          RewardVoucher(
+            code: code,
+            userId: user.id!,
+            itemId: item.id!,
+            name: item.name,
+            type: item.type,
+            amountCents: item.amountCents,
+            pointsSpent: item.pointsCost,
+            expiresAt: DateTime.utc(2026, 12, 13),
+          ),
+        );
+
+    test('el código de un vale es único', () async {
+      final ana = await insertUser(session, 'uid-ana');
+      final prize = await item();
+      final first = await voucher(ana, prize, 'V4L3C0D3');
+
+      expect(first.status, RewardVoucherStatus.available);
+      expect(
+        () => voucher(ana, prize, 'V4L3C0D3'),
+        throwsA(isA<DatabaseUniqueViolationException>()),
+      );
+    });
+
+    test('no se borra un premio con vales', () async {
+      final ana = await insertUser(session, 'uid-ana');
+      final prize = await item();
+      await voucher(ana, prize, 'V4L3C0D3');
+
+      expect(
+        () => RewardItem.db.deleteRow(session, prize),
+        throwsA(
+          isA<DatabaseQueryException>().having((e) => e.code, 'code', '23001'),
+        ),
+      );
+    });
+
+    test('un pedido arranca sin vale y una línea, sin ser de un premio', () {
+      final order = Order(totalCents: 1000, customerId: const Uuid().v7obj());
+      final line = OrderItem(
+        quantity: 1,
+        unitPriceCents: 0,
+        orderId: const Uuid().v7obj(),
+        productId: const Uuid().v7obj(),
+      );
+
+      expect(order.rewardDiscountCents, 0);
+      expect(order.rewardVoucherName, isNull);
+      expect(line.fromReward, isFalse);
     });
 
     test('"nunca vence" se puede guardar', () async {

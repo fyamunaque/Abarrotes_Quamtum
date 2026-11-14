@@ -1,0 +1,14 @@
+### En qué está un vale.
+enum: RewardVoucherStatus
+serialized: byName
+default: available
+values:
+  ### Recién canjeado; también al cancelarse el pedido que lo usó, si no
+  ### venció.
+  - available
+  ### En un pedido (`orderId`) o entregado en tienda (`deliveredByEmail`).
+  - used
+  ### Pasó `expiresAt` sin usarse (se marca al leerlo). Los puntos no vuelven.
+  - expired
+  ### Lo anuló el personal con motivo; los puntos vuelven (`refunded`).
+  - cancelled

@@ -33,11 +33,15 @@ import 'promotions/promotion_recipient.dart' as _iyra33mk;
 import 'promotions/promotion_type.dart' as _i09c7in8;
 import 'rewards/reward_account.dart' as _i0uvk1zt;
 import 'rewards/reward_entry_kind.dart' as _ismndb3h;
+import 'rewards/reward_item.dart' as _ilm57orf;
+import 'rewards/reward_item_type.dart' as _i1lay84n;
 import 'rewards/reward_milestone.dart' as _ilbds6sy;
 import 'rewards/reward_point_entry.dart' as _ifczaoe2;
 import 'rewards/reward_rule.dart' as _ijkmh6cy;
 import 'rewards/reward_rule_type.dart' as _in2lj77x;
 import 'rewards/reward_settings.dart' as _ij2lfs45;
+import 'rewards/reward_voucher.dart' as _iu41gdwp;
+import 'rewards/reward_voucher_status.dart' as _ieopqphv;
 import 'staff/audit_action.dart' as _i6v8ft9w;
 import 'staff/audit_log.dart' as _ias3z63p;
 import 'staff/permission.dart' as _iwx11llg;
@@ -68,11 +72,15 @@ export 'promotions/promotion_recipient.dart';
 export 'promotions/promotion_type.dart';
 export 'rewards/reward_account.dart';
 export 'rewards/reward_entry_kind.dart';
+export 'rewards/reward_item.dart';
+export 'rewards/reward_item_type.dart';
 export 'rewards/reward_milestone.dart';
 export 'rewards/reward_point_entry.dart';
 export 'rewards/reward_rule.dart';
 export 'rewards/reward_rule_type.dart';
 export 'rewards/reward_settings.dart';
+export 'rewards/reward_voucher.dart';
+export 'rewards/reward_voucher_status.dart';
 export 'staff/audit_action.dart';
 export 'staff/audit_log.dart';
 export 'staff/permission.dart';
@@ -457,6 +465,13 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnDefault: 'false',
         ),
         _isp.ColumnDefinition(
+          name: 'fromReward',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
+        _isp.ColumnDefinition(
           name: 'promotions',
           columnType: _isp.ColumnType.json,
           isNullable: true,
@@ -670,6 +685,19 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnType: _isp.ColumnType.bigint,
           isNullable: true,
           dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rewardDiscountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'rewardVoucherName',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
         ),
         _isp.ColumnDefinition(
           name: 'createdAt',
@@ -1439,6 +1467,152 @@ class Protocol extends _is.DatabaseSerializationManager {
       managed: true,
     ),
     _isp.TableDefinition(
+      name: 'reward_items',
+      dartName: 'RewardItem',
+      schema: 'public',
+      module: 'abarrotes',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random_v7',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'description',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'imageUrl',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:RewardItemType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'pointsCost',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'active',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'true',
+        ),
+        _isp.ColumnDefinition(
+          name: 'startDate',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'endDate',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'amountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'percent',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'maxDiscountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'minPurchaseCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'productId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'quantity',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'stock',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'perCustomerLimit',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'vipOnly',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
+        _isp.ColumnDefinition(
+          name: 'voucherValidityDays',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'reward_items_fk_0',
+          columns: ['productId'],
+          referenceTable: 'products',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [],
+      managed: true,
+    ),
+    _isp.TableDefinition(
       name: 'reward_point_entries',
       dartName: 'RewardPointEntry',
       schema: 'public',
@@ -1477,6 +1651,12 @@ class Protocol extends _is.DatabaseSerializationManager {
         ),
         _isp.ColumnDefinition(
           name: 'orderId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'voucherId',
           columnType: _isp.ColumnType.uuid,
           isNullable: true,
           dartType: 'UuidValue?',
@@ -1522,6 +1702,16 @@ class Protocol extends _is.DatabaseSerializationManager {
           constraintName: 'reward_point_entries_fk_1',
           columns: ['ruleId'],
           referenceTable: 'reward_rules',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'reward_point_entries_fk_2',
+          columns: ['voucherId'],
+          referenceTable: 'reward_vouchers',
           referenceTableSchema: 'public',
           referenceColumns: ['id'],
           onUpdate: _isp.ForeignKeyAction.cascade,
@@ -1791,6 +1981,205 @@ class Protocol extends _is.DatabaseSerializationManager {
           ],
           type: 'btree',
           isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'reward_vouchers',
+      dartName: 'RewardVoucher',
+      schema: 'public',
+      module: 'abarrotes',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random_v7',
+        ),
+        _isp.ColumnDefinition(
+          name: 'code',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'itemId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'type',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:RewardItemType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'amountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'percent',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'maxDiscountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'minPurchaseCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'productId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'quantity',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'pointsSpent',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'status',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:RewardVoucherStatus',
+          columnDefault: '\'available\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'expiresAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+        ),
+        _isp.ColumnDefinition(
+          name: 'orderId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'usedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveredByEmail',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'cancelReason',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'reward_vouchers_fk_0',
+          columns: ['userId'],
+          referenceTable: 'users',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+        _isp.ForeignKeyDefinition(
+          constraintName: 'reward_vouchers_fk_1',
+          columns: ['itemId'],
+          referenceTable: 'reward_items',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'reward_vouchers_code_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'code',
+            ),
+          ],
+          type: 'btree',
+          isUnique: true,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'reward_vouchers_user_status_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'status',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+        _isp.IndexDefinition(
+          indexName: 'reward_vouchers_order_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'orderId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
           isPrimary: false,
         ),
       ],
@@ -2388,6 +2777,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _ismndb3h.RewardEntryKind) {
       return _ismndb3h.RewardEntryKind.fromJson(data) as T;
     }
+    if (t == _ilm57orf.RewardItem) {
+      return _ilm57orf.RewardItem.fromJson(data) as T;
+    }
+    if (t == _i1lay84n.RewardItemType) {
+      return _i1lay84n.RewardItemType.fromJson(data) as T;
+    }
     if (t == _ilbds6sy.RewardMilestone) {
       return _ilbds6sy.RewardMilestone.fromJson(data) as T;
     }
@@ -2402,6 +2797,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _ij2lfs45.RewardSettings) {
       return _ij2lfs45.RewardSettings.fromJson(data) as T;
+    }
+    if (t == _iu41gdwp.RewardVoucher) {
+      return _iu41gdwp.RewardVoucher.fromJson(data) as T;
+    }
+    if (t == _ieopqphv.RewardVoucherStatus) {
+      return _ieopqphv.RewardVoucherStatus.fromJson(data) as T;
     }
     if (t == _i6v8ft9w.AuditAction) {
       return _i6v8ft9w.AuditAction.fromJson(data) as T;
@@ -2511,6 +2912,13 @@ class Protocol extends _is.DatabaseSerializationManager {
       return (data != null ? _ismndb3h.RewardEntryKind.fromJson(data) : null)
           as T;
     }
+    if (t == _is.getType<_ilm57orf.RewardItem?>()) {
+      return (data != null ? _ilm57orf.RewardItem.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i1lay84n.RewardItemType?>()) {
+      return (data != null ? _i1lay84n.RewardItemType.fromJson(data) : null)
+          as T;
+    }
     if (t == _is.getType<_ilbds6sy.RewardMilestone?>()) {
       return (data != null ? _ilbds6sy.RewardMilestone.fromJson(data) : null)
           as T;
@@ -2528,6 +2936,16 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_ij2lfs45.RewardSettings?>()) {
       return (data != null ? _ij2lfs45.RewardSettings.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iu41gdwp.RewardVoucher?>()) {
+      return (data != null ? _iu41gdwp.RewardVoucher.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_ieopqphv.RewardVoucherStatus?>()) {
+      return (data != null
+              ? _ieopqphv.RewardVoucherStatus.fromJson(data)
+              : null)
           as T;
     }
     if (t == _is.getType<_i6v8ft9w.AuditAction?>()) {
@@ -2775,11 +3193,15 @@ class Protocol extends _is.DatabaseSerializationManager {
       _i09c7in8.PromotionType => 'PromotionType',
       _i0uvk1zt.RewardAccount => 'RewardAccount',
       _ismndb3h.RewardEntryKind => 'RewardEntryKind',
+      _ilm57orf.RewardItem => 'RewardItem',
+      _i1lay84n.RewardItemType => 'RewardItemType',
       _ilbds6sy.RewardMilestone => 'RewardMilestone',
       _ifczaoe2.RewardPointEntry => 'RewardPointEntry',
       _ijkmh6cy.RewardRule => 'RewardRule',
       _in2lj77x.RewardRuleType => 'RewardRuleType',
       _ij2lfs45.RewardSettings => 'RewardSettings',
+      _iu41gdwp.RewardVoucher => 'RewardVoucher',
+      _ieopqphv.RewardVoucherStatus => 'RewardVoucherStatus',
       _i6v8ft9w.AuditAction => 'AuditAction',
       _ias3z63p.AuditLog => 'AuditLog',
       _iwx11llg.Permission => 'Permission',
@@ -2844,6 +3266,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'RewardAccount';
       case _ismndb3h.RewardEntryKind():
         return 'RewardEntryKind';
+      case _ilm57orf.RewardItem():
+        return 'RewardItem';
+      case _i1lay84n.RewardItemType():
+        return 'RewardItemType';
       case _ilbds6sy.RewardMilestone():
         return 'RewardMilestone';
       case _ifczaoe2.RewardPointEntry():
@@ -2854,6 +3280,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'RewardRuleType';
       case _ij2lfs45.RewardSettings():
         return 'RewardSettings';
+      case _iu41gdwp.RewardVoucher():
+        return 'RewardVoucher';
+      case _ieopqphv.RewardVoucherStatus():
+        return 'RewardVoucherStatus';
       case _i6v8ft9w.AuditAction():
         return 'AuditAction';
       case _ias3z63p.AuditLog():
@@ -2948,6 +3378,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (dataClassName == 'RewardEntryKind') {
       return deserialize<_ismndb3h.RewardEntryKind>(data['data']);
     }
+    if (dataClassName == 'RewardItem') {
+      return deserialize<_ilm57orf.RewardItem>(data['data']);
+    }
+    if (dataClassName == 'RewardItemType') {
+      return deserialize<_i1lay84n.RewardItemType>(data['data']);
+    }
     if (dataClassName == 'RewardMilestone') {
       return deserialize<_ilbds6sy.RewardMilestone>(data['data']);
     }
@@ -2962,6 +3398,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (dataClassName == 'RewardSettings') {
       return deserialize<_ij2lfs45.RewardSettings>(data['data']);
+    }
+    if (dataClassName == 'RewardVoucher') {
+      return deserialize<_iu41gdwp.RewardVoucher>(data['data']);
+    }
+    if (dataClassName == 'RewardVoucherStatus') {
+      return deserialize<_ieopqphv.RewardVoucherStatus>(data['data']);
     }
     if (dataClassName == 'AuditAction') {
       return deserialize<_i6v8ft9w.AuditAction>(data['data']);
@@ -3033,12 +3475,16 @@ class Protocol extends _is.DatabaseSerializationManager {
         return _iyra33mk.PromotionRecipient.t;
       case _i0uvk1zt.RewardAccount:
         return _i0uvk1zt.RewardAccount.t;
+      case _ilm57orf.RewardItem:
+        return _ilm57orf.RewardItem.t;
       case _ifczaoe2.RewardPointEntry:
         return _ifczaoe2.RewardPointEntry.t;
       case _ijkmh6cy.RewardRule:
         return _ijkmh6cy.RewardRule.t;
       case _ij2lfs45.RewardSettings:
         return _ij2lfs45.RewardSettings.t;
+      case _iu41gdwp.RewardVoucher:
+        return _iu41gdwp.RewardVoucher.t;
       case _ias3z63p.AuditLog:
         return _ias3z63p.AuditLog.t;
       case _idva2d1t.Role:

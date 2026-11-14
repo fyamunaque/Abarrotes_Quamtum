@@ -1,0 +1,40 @@
+### Un vale: lo que deja canjear un premio. Guarda una copia del premio
+### (editarlo no cambia los vales ya dados) y su estado.
+class: RewardVoucher
+table: reward_vouchers
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  ### 8 caracteres sin 0/O/1/I: el cliente lo muestra en la tienda.
+  code: String
+  user: User?, relation(onDelete=Restrict, onUpdate=Cascade)
+  item: RewardItem?, relation(onDelete=Restrict, onUpdate=Cascade)
+  ### La copia del premio al canjearlo.
+  name: String
+  type: RewardItemType
+  amountCents: int?
+  percent: int?
+  maxDiscountCents: int?
+  minPurchaseCents: int?
+  ### El producto gratis (sin relación: es una copia; si ya no existe, el
+  ### vale no se aplica).
+  productId: UuidValue?
+  quantity: int?
+  pointsSpent: int
+  status: RewardVoucherStatus, default=available
+  createdAt: DateTime, default=now
+  expiresAt: DateTime
+  ### El pedido que lo usó (sin relación: pedidos no depende de recompensas).
+  orderId: UuidValue?
+  usedAt: DateTime?
+  ### Quién entregó el premio en la tienda.
+  deliveredByEmail: String?
+  ### Por qué lo anuló el personal.
+  cancelReason: String?
+indexes:
+  reward_vouchers_code_idx:
+    fields: code
+    unique: true
+  reward_vouchers_user_status_idx:
+    fields: userId, status
+  reward_vouchers_order_idx:
+    fields: orderId

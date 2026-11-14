@@ -33,6 +33,10 @@ fields:
   ### Los puntos de recompensas que dio al entregarse (los escribe
   ### OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
   pointsEarned: int?
+  ### Lo que descontó el vale de recompensas (va incluido en discountCents).
+  rewardDiscountCents: int, default=0
+  ### El nombre del vale que usó, como copia para el ticket y el panel.
+  rewardVoucherName: String?
   createdAt: DateTime, default=now
   ### Serverpod no tiene @updatedAt: lo actualiza quien modifica el pedido.
   updatedAt: DateTime, default=now

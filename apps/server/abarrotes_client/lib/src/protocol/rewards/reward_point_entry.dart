@@ -14,6 +14,7 @@ import 'package:abarrotes_client/src/protocol/protocol.dart' as _iv4mbvnl;
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import '../rewards/reward_entry_kind.dart' as _iobmm58r;
 import '../rewards/reward_rule.dart' as _ix3vyrf7;
+import '../rewards/reward_voucher.dart' as _i41h216e;
 import '../users/user.dart' as _iqzoui01;
 
 /// Un movimiento del libro de puntos: el saldo de la cuenta es la suma de
@@ -31,6 +32,8 @@ abstract class RewardPointEntry
     this.ruleId,
     this.rule,
     this.orderId,
+    this.voucherId,
+    this.voucher,
     this.staffEmail,
     this.reason,
     this.idempotencyKey,
@@ -46,6 +49,8 @@ abstract class RewardPointEntry
     _isc.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _isc.UuidValue? orderId,
+    _isc.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -78,6 +83,16 @@ abstract class RewardPointEntry
       orderId: jsonSerialization['orderId'] == null
           ? null
           : _isc.UuidValueJsonExtension.fromJson(jsonSerialization['orderId']),
+      voucherId: jsonSerialization['voucherId'] == null
+          ? null
+          : _isc.UuidValueJsonExtension.fromJson(
+              jsonSerialization['voucherId'],
+            ),
+      voucher: jsonSerialization['voucher'] == null
+          ? null
+          : _iv4mbvnl.Protocol().deserialize<_i41h216e.RewardVoucher>(
+              jsonSerialization['voucher'],
+            ),
       staffEmail: jsonSerialization['staffEmail'] as String?,
       reason: jsonSerialization['reason'] as String?,
       idempotencyKey: jsonSerialization['idempotencyKey'] as String?,
@@ -110,6 +125,11 @@ abstract class RewardPointEntry
   /// recompensas).
   _isc.UuidValue? orderId;
 
+  _isc.UuidValue? voucherId;
+
+  /// El vale de un canje o de una devolución.
+  _i41h216e.RewardVoucher? voucher;
+
   /// Quién hizo el ajuste.
   String? staffEmail;
 
@@ -132,6 +152,8 @@ abstract class RewardPointEntry
     _isc.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _isc.UuidValue? orderId,
+    _isc.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -149,6 +171,8 @@ abstract class RewardPointEntry
       if (ruleId != null) 'ruleId': ruleId?.toJson(),
       if (rule != null) 'rule': rule?.toJson(),
       if (orderId != null) 'orderId': orderId?.toJson(),
+      if (voucherId != null) 'voucherId': voucherId?.toJson(),
+      if (voucher != null) 'voucher': voucher?.toJson(),
       if (staffEmail != null) 'staffEmail': staffEmail,
       if (reason != null) 'reason': reason,
       if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
@@ -168,6 +192,8 @@ abstract class RewardPointEntry
       if (ruleId != null) 'ruleId': ruleId?.toJson(),
       if (rule != null) 'rule': rule?.toJsonForProtocol(),
       if (orderId != null) 'orderId': orderId?.toJson(),
+      if (voucherId != null) 'voucherId': voucherId?.toJson(),
+      if (voucher != null) 'voucher': voucher?.toJsonForProtocol(),
       if (staffEmail != null) 'staffEmail': staffEmail,
       if (reason != null) 'reason': reason,
       if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
@@ -193,6 +219,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
     _isc.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _isc.UuidValue? orderId,
+    _isc.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -206,6 +234,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
          ruleId: ruleId,
          rule: rule,
          orderId: orderId,
+         voucherId: voucherId,
+         voucher: voucher,
          staffEmail: staffEmail,
          reason: reason,
          idempotencyKey: idempotencyKey,
@@ -225,6 +255,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
     Object? ruleId = _Undefined,
     Object? rule = _Undefined,
     Object? orderId = _Undefined,
+    Object? voucherId = _Undefined,
+    Object? voucher = _Undefined,
     Object? staffEmail = _Undefined,
     Object? reason = _Undefined,
     Object? idempotencyKey = _Undefined,
@@ -239,6 +271,10 @@ class _RewardPointEntryImpl extends RewardPointEntry {
       ruleId: ruleId is _isc.UuidValue? ? ruleId : this.ruleId,
       rule: rule is _ix3vyrf7.RewardRule? ? rule : this.rule?.copyWith(),
       orderId: orderId is _isc.UuidValue? ? orderId : this.orderId,
+      voucherId: voucherId is _isc.UuidValue? ? voucherId : this.voucherId,
+      voucher: voucher is _i41h216e.RewardVoucher?
+          ? voucher
+          : this.voucher?.copyWith(),
       staffEmail: staffEmail is String? ? staffEmail : this.staffEmail,
       reason: reason is String? ? reason : this.reason,
       idempotencyKey: idempotencyKey is String?

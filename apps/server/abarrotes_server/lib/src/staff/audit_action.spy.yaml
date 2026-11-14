@@ -18,3 +18,9 @@ values:
   - rewardSettingsUpdated
   ### Se creó, editó o borró una regla de puntos.
   - rewardRuleChanged
+  ### Se anuló un vale (con el motivo; los puntos vuelven).
+  - rewardVoucherCancelled
+  ### Se entregó en tienda el premio de un vale.
+  - rewardVoucherDelivered
+  ### Se creó, editó o borró un premio del catálogo.
+  - rewardItemChanged
