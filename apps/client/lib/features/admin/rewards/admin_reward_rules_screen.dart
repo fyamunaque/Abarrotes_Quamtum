@@ -12,7 +12,6 @@ import '../../rewards/points_format.dart';
 import '../shared/admin_page.dart';
 import '../shared/admin_table.dart';
 import '../shared/panel_note.dart';
-import '../shared/panel_tabs.dart';
 import '../shared/refresh_button.dart';
 import 'reward_rule_form.dart';
 import 'rewards_tabs.dart';
@@ -53,7 +52,7 @@ class AdminRewardRulesScreen extends ConsumerWidget {
           ),
       ],
       children: [
-        const PanelTabs(tabs: rewardsTabs, current: Routes.adminRewardRules),
+        const RewardsTabs(current: Routes.adminRewardRules),
         const SizedBox(height: 16),
         PanelNote(
           'Los puntos de compra se dan al entregarse el pedido, sobre lo '

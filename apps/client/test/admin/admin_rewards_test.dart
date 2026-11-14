@@ -40,7 +40,15 @@ void main() {
     repository = FakeAdminRewardsRepository(
       rules: [purchase],
       customers: [ana],
-      monthSummary: (earned: 100, redeemed: 30, expired: 10, adjusted: 3),
+      monthSummary: (
+        earned: 100,
+        redeemed: 30,
+        expired: 10,
+        adjusted: 3,
+        refunded: 0,
+        availableVouchers: 0,
+        topItems: const [],
+      ),
     );
   });
 

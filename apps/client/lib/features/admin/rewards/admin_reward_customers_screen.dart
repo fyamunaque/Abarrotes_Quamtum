@@ -16,9 +16,9 @@ import '../../shared/date_format.dart';
 import '../../shared/error_message.dart';
 import '../shared/admin_page.dart';
 import '../shared/admin_table.dart';
-import '../shared/panel_tabs.dart';
 import '../shared/refresh_button.dart';
 import '../shared/search_field.dart';
+import 'customer_vouchers.dart';
 import 'points_adjust_form.dart';
 import 'rewards_tabs.dart';
 
@@ -82,10 +82,7 @@ class _AdminRewardCustomersScreenState
       title: 'Recompensas',
       actions: [RefreshButton(onRefresh: ref.read(provider.notifier).refresh)],
       children: [
-        const PanelTabs(
-          tabs: rewardsTabs,
-          current: Routes.adminRewardCustomers,
-        ),
+        const RewardsTabs(current: Routes.adminRewardCustomers),
         const SizedBox(height: 16),
         PanelSearchField(
           controller: _search,
@@ -204,6 +201,14 @@ class _CustomerRewardsSheetState extends ConsumerState<CustomerRewardsSheet> {
                 label: const Text('Dar o quitar puntos'),
               ),
             ),
+          const SizedBox(height: 16),
+          Text('Vales', style: text.titleMedium),
+          const SizedBox(height: 4),
+          CustomerVouchers(
+            userId: widget.userId,
+            vouchers: value.vouchers,
+            canManage: widget.canManage,
+          ),
           const SizedBox(height: 16),
           Text('Últimos movimientos', style: text.titleMedium),
           const SizedBox(height: 8),

@@ -296,11 +296,15 @@ AdminOrder adminOrder(
   List<OrderLine>? lines,
   int discountCents = 0,
   int? pointsEarned,
+  String? rewardVoucherName,
+  int rewardDiscountCents = 0,
 }) => AdminOrder(
   order: Order(
     id: id,
     number: number,
     pointsEarned: pointsEarned,
+    rewardVoucherName: rewardVoucherName,
+    rewardDiscountCents: rewardDiscountCents,
     status: status,
     readyForPickupAt: readyForPickupAt,
     fulfillmentType: pickupCode == null
@@ -2219,8 +2223,20 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
     AdminRewardSettings? settings,
     List<AdminRewardRule> rules = const [],
     List<AdminRewardCustomerDetail> customers = const [],
-    this.monthSummary = (earned: 0, redeemed: 0, expired: 0, adjusted: 0),
-  }) : current =
+    this.monthSummary = (
+      earned: 0,
+      redeemed: 0,
+      expired: 0,
+      adjusted: 0,
+      refunded: 0,
+      availableVouchers: 0,
+      topItems: const [],
+    ),
+    List<AdminRewardItem> items = const [],
+    List<AdminRewardVoucher> vouchers = const [],
+  }) : itemList = [...items],
+       voucherList = [...vouchers],
+       current =
            settings ??
            const AdminRewardSettings(
              enabled: true,
@@ -2235,6 +2251,17 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
   final List<AdminRewardRule> ruleList;
   final List<AdminRewardCustomerDetail> customerList;
   final AdminRewardSummary monthSummary;
+
+  /// El catálogo y los vales que se encuentran por código.
+  final List<AdminRewardItem> itemList;
+  final List<AdminRewardVoucher> voucherList;
+
+  /// Los premios que se mandaron a crear o guardar, como llegaron.
+  final savedItems = <AdminRewardItem>[];
+
+  /// Los vales entregados y los anulados (con su motivo).
+  final delivered = <String>[];
+  final cancelled = <(String, String)>[];
 
   /// Lo que se mandó a guardar, en orden.
   final savedSettings = <AdminRewardSettings>[];
@@ -2338,6 +2365,119 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
 
   @override
   Future<AdminRewardSummary> summary() async => monthSummary;
+
+  @override
+  Future<List<AdminRewardItem>> items() async => [...itemList];
+
+  @override
+  Future<AdminRewardItem> createItem(AdminRewardItem item) async {
+    savedItems.add(item);
+    final created = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': 'premio-${itemList.length + 1}',
+      'redeemed': 0,
+    });
+    itemList.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<AdminRewardItem> updateItem(AdminRewardItem item) async {
+    savedItems.add(item);
+    final i = itemList.indexWhere((existing) => existing.id == item.id);
+    return itemList[i] = item;
+  }
+
+  @override
+  Future<AdminRewardItem> uploadItemImage(
+    String id,
+    List<int> bytes, {
+    required String contentType,
+  }) async {
+    final i = itemList.indexWhere((item) => item.id == id);
+    final item = itemList[i];
+    return itemList[i] = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': id,
+      'imageUrl': '/images/rewards/$id/foto.jpg',
+    });
+  }
+
+  @override
+  Future<AdminRewardItem> removeItemImage(String id) async {
+    final i = itemList.indexWhere((item) => item.id == id);
+    final item = itemList[i];
+    return itemList[i] = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': id,
+      'imageUrl': null,
+    });
+  }
+
+  /// Como el servidor: busca el código sin espacios y en mayúsculas.
+  @override
+  Future<AdminRewardVoucher> voucherByCode(String code) async {
+    final normalized = code.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    return voucherList.firstWhere(
+      (voucher) => voucher.code == normalized,
+      orElse: () => throw const ApiFailure('Vale no encontrado', status: 404),
+    );
+  }
+
+  @override
+  Future<AdminRewardVoucher> deliverVoucher(String id) async {
+    delivered.add(id);
+    final i = voucherList.indexWhere((voucher) => voucher.id == id);
+    return voucherList[i] = voucherList[i].withStatus(RewardVoucherStatus.used);
+  }
+
+  @override
+  Future<AdminRewardVoucher> cancelVoucher(
+    String id, {
+    required String reason,
+  }) async {
+    cancelled.add((id, reason));
+    final i = voucherList.indexWhere((voucher) => voucher.id == id);
+    final voucher = voucherList[i].withStatus(RewardVoucherStatus.cancelled);
+    voucherList[i] = voucher;
+    // En la ficha de su cliente, también.
+    for (final (j, customer) in customerList.indexed) {
+      if (!customer.vouchers.any((v) => v.id == id)) continue;
+      customerList[j] = AdminRewardCustomerDetail(
+        userId: customer.userId,
+        name: customer.name,
+        email: customer.email,
+        balance: customer.balance + voucher.pointsSpent,
+        referralCode: customer.referralCode,
+        expiresAt: customer.expiresAt,
+        entries: customer.entries,
+        vouchers: [for (final v in customer.vouchers) v.id == id ? voucher : v],
+      );
+    }
+    return voucher;
+  }
+
+  /// Un número de [toBody] como lo devuelve el servidor: los montos, como
+  /// texto ("10"); los demás, tal cual.
+  static Object _amount(String key, num value) =>
+      const {'amount', 'maxDiscount', 'minPurchase'}.contains(key)
+      ? formatAmount((value * 100).round())
+      : value;
 }
 
 /// [cents] como lo manda el servidor en el JSON ("100", "4.5").

@@ -79,10 +79,13 @@ abstract final class Routes {
   static const adminVip = '/admin/clientes-vip';
 
   /// Los datos de la tienda: solo con `store.manage`.
-  /// Recompensas: el resumen del mes; sus pestañas, las reglas, los
-  /// clientes con sus puntos y la configuración.
+  /// Recompensas: el resumen del mes; sus pestañas, las reglas, el
+  /// catálogo de premios, los clientes con sus puntos y sus vales, Entregar
+  /// vale y la configuración.
   static const adminRewards = '/admin/recompensas';
   static const adminRewardRules = '/admin/recompensas/reglas';
+  static const adminRewardItems = '/admin/recompensas/catalogo';
+  static const adminRewardDeliver = '/admin/recompensas/entregar';
   static const adminRewardCustomers = '/admin/recompensas/clientes';
   static const adminRewardSettings = '/admin/recompensas/configuracion';
 
@@ -126,7 +129,15 @@ abstract final class Routes {
     adminInventory: {StaffPermission.inventoryView},
     adminPromotions: {StaffPermission.promotionsManage},
     adminVip: {StaffPermission.vipView},
-    adminRewards: {StaffPermission.rewardsView},
+    // Entregar vale es lo único de Recompensas que ve quien solo entrega
+    // (p. ej. en caja); el resto pide ver. Van antes que la sección, que
+    // abre con cualquiera de los dos (ver route_guard.dart).
+    adminRewardDeliver: {StaffPermission.rewardsDeliver},
+    adminRewardRules: {StaffPermission.rewardsView},
+    adminRewardItems: {StaffPermission.rewardsView},
+    adminRewardCustomers: {StaffPermission.rewardsView},
+    adminRewardSettings: {StaffPermission.rewardsView},
+    adminRewards: {StaffPermission.rewardsView, StaffPermission.rewardsDeliver},
     adminStore: {StaffPermission.storeManage},
     adminTeam: {StaffPermission.staffManage},
     adminRoles: {StaffPermission.staffManage},

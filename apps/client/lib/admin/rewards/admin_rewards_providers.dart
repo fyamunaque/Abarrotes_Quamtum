@@ -100,3 +100,52 @@ final adminRewardSummaryProvider =
     FutureProvider.autoDispose<AdminRewardSummary>(
       (ref) => ref.read(adminRewardsRepositoryProvider).summary(),
     );
+
+/// El catálogo de premios del panel, con crear, editar y la foto.
+final adminRewardItemsProvider =
+    AsyncNotifierProvider.autoDispose<
+      AdminRewardItemsNotifier,
+      List<AdminRewardItem>
+    >(AdminRewardItemsNotifier.new);
+
+class AdminRewardItemsNotifier extends AsyncNotifier<List<AdminRewardItem>> {
+  @override
+  Future<List<AdminRewardItem>> build() =>
+      ref.read(adminRewardsRepositoryProvider).items();
+
+  /// Crea [item] (sin id) o guarda sus cambios, y lo deja en la lista.
+  Future<AdminRewardItem> save(AdminRewardItem item) async {
+    final repository = ref.read(adminRewardsRepositoryProvider);
+    return _replace(
+      item.id == null
+          ? await repository.createItem(item)
+          : await repository.updateItem(item),
+    );
+  }
+
+  /// Sube la foto del premio [id] y la reemplaza en la lista.
+  Future<AdminRewardItem> uploadImage(
+    String id,
+    List<int> bytes, {
+    required String contentType,
+  }) async => _replace(
+    await ref
+        .read(adminRewardsRepositoryProvider)
+        .uploadItemImage(id, bytes, contentType: contentType),
+  );
+
+  /// Le quita la foto al premio [id].
+  Future<AdminRewardItem> removeImage(String id) async => _replace(
+    await ref.read(adminRewardsRepositoryProvider).removeItemImage(id),
+  );
+
+  AdminRewardItem _replace(AdminRewardItem saved) {
+    final current = state.value ?? const <AdminRewardItem>[];
+    final known = current.any((item) => item.id == saved.id);
+    state = AsyncData([
+      if (!known) saved,
+      for (final item in current) item.id == saved.id ? saved : item,
+    ]);
+    return saved;
+  }
+}

@@ -6,13 +6,13 @@ import '../../../admin/rewards/admin_rewards.dart';
 import '../../../admin/rewards/admin_rewards_providers.dart';
 import '../../../catalog/product.dart';
 import '../../../common/money.dart';
-import '../../shared/date_format.dart';
 import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
 import '../shared/category_filter.dart';
 import '../shared/product_picker.dart';
 import 'admin_reward_rules_screen.dart';
+import 'reward_dates.dart';
 
 /// Crear o editar una regla de puntos. El tipo se elige al crearla y los
 /// campos cambian con él; editando, también apagarla o borrarla (si nunca
@@ -33,8 +33,8 @@ class _RewardRuleFormState extends ConsumerState<RewardRuleForm> {
   late final AdminRewardRule? _rule = widget.rule;
   late RewardRuleType _type = _rule?.type ?? RewardRuleType.purchase;
   late bool _active = _rule?.active ?? true;
-  late DateTime? _from = _parseDay(_rule?.startDate);
-  late DateTime? _to = _parseDay(_rule?.endDate);
+  late DateTime? _from = parseApiDay(_rule?.startDate);
+  late DateTime? _to = parseApiDay(_rule?.endDate);
   late final _name = TextEditingController(text: _rule?.name);
   late final _points = TextEditingController(
     text: (_rule?.pointsPerStep ?? _rule?.points)?.toString(),
@@ -111,8 +111,8 @@ class _RewardRuleFormState extends ConsumerState<RewardRuleForm> {
       name: _name.text.trim(),
       type: _type,
       active: _active,
-      startDate: _from == null ? null : _day(_from!),
-      endDate: _to == null ? null : _day(_to!),
+      startDate: _from == null ? null : apiDay(_from!),
+      endDate: _to == null ? null : apiDay(_to!),
       pointsPerStep: byAmount ? count(_points) : null,
       stepCents: byAmount ? cents(_step) : null,
       minPurchaseCents: _type == RewardRuleType.purchase
@@ -362,7 +362,7 @@ class _RewardRuleFormState extends ConsumerState<RewardRuleForm> {
             field,
             const SizedBox(height: 16),
           ],
-          _RuleDates(
+          RewardDatesField(
             from: _from,
             to: _to,
             label: _type == RewardRuleType.campaign
@@ -404,81 +404,6 @@ class _RewardRuleFormState extends ConsumerState<RewardRuleForm> {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// "2026-12-01" → el día, sin zona horaria.
-DateTime? _parseDay(String? day) => day == null
-    ? null
-    : DateTime.utc(
-        int.parse(day.substring(0, 4)),
-        int.parse(day.substring(5, 7)),
-        int.parse(day.substring(8, 10)),
-      );
-
-/// El día de [date] como lo pide la API: "2026-12-01".
-String _day(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-'
-    '${date.month.toString().padLeft(2, '0')}-'
-    '${date.day.toString().padLeft(2, '0')}';
-
-/// Las fechas de una regla: un rango de días (también futuros, para una
-/// campaña) o ninguno.
-class _RuleDates extends StatelessWidget {
-  const _RuleDates({
-    required this.from,
-    required this.to,
-    required this.label,
-    required this.onChanged,
-  });
-
-  final DateTime? from;
-  final DateTime? to;
-  final String label;
-
-  /// Null: solo para leer.
-  final void Function(DateTime? from, DateTime? to)? onChanged;
-
-  Future<void> _pick(BuildContext context) async {
-    final today = DateUtils.dateOnly(DateTime.now());
-    final picked = await showDateRangePicker(
-      context: context,
-      initialDateRange: switch ((from, to)) {
-        (final from?, final to?) => DateTimeRange(start: from, end: to),
-        _ => null,
-      },
-      firstDate: DateTime(today.year - 1),
-      lastDate: DateTime(today.year + 2, 12, 31),
-      helpText: label,
-      saveText: 'Listo',
-    );
-    if (picked != null) onChanged?.call(picked.start, picked.end);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final range = switch ((from, to)) {
-      (final from?, final to?) => formatStoreRange(context, from, to),
-      _ => null,
-    };
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.titleSmall),
-        OutlinedButton.icon(
-          onPressed: onChanged == null ? null : () => _pick(context),
-          icon: const Icon(Icons.date_range_outlined),
-          label: Text(range ?? 'Elegir fechas'),
-        ),
-        if (range != null && onChanged != null)
-          IconButton(
-            tooltip: 'Quitar las fechas',
-            icon: const Icon(Icons.close),
-            onPressed: () => onChanged!(null, null),
-          ),
-      ],
     );
   }
 }

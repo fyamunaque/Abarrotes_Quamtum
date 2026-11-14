@@ -27,7 +27,9 @@ import '../features/catalog/product_detail_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/orders/my_orders_screen.dart';
 import '../features/rewards/my_rewards_screen.dart';
+import '../features/admin/rewards/admin_deliver_voucher_screen.dart';
 import '../features/admin/rewards/admin_reward_customers_screen.dart';
+import '../features/admin/rewards/admin_reward_items_screen.dart';
 import '../features/admin/rewards/admin_reward_rules_screen.dart';
 import '../features/admin/rewards/admin_reward_settings_screen.dart';
 import '../features/admin/rewards/admin_rewards_summary_screen.dart';
@@ -141,8 +143,16 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const AdminRewardRulesScreen(),
           ),
           GoRoute(
+            path: Routes.adminRewardItems,
+            builder: (_, _) => const AdminRewardItemsScreen(),
+          ),
+          GoRoute(
             path: Routes.adminRewardCustomers,
             builder: (_, _) => const AdminRewardCustomersScreen(),
+          ),
+          GoRoute(
+            path: Routes.adminRewardDeliver,
+            builder: (_, _) => const AdminDeliverVoucherScreen(),
           ),
           GoRoute(
             path: Routes.adminRewardSettings,

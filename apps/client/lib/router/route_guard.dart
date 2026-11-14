@@ -33,6 +33,13 @@ String? redirectFor(Session session, Uri location) {
         when location.path == Routes.admin &&
             !canOpenPanel(user, Routes.admin) =>
       panelHomeFor(user),
+    // Recompensas sin ver el resumen, pero entregando vales: a Entregar
+    // vale.
+    SignedIn(:final user)
+        when location.path == Routes.adminRewards &&
+            !user.can(StaffPermission.rewardsView) &&
+            user.can(StaffPermission.rewardsDeliver) =>
+      Routes.adminRewardDeliver,
     SignedIn(:final user) when admin && !canOpenPanel(user, location.path) =>
       Routes.noAccessTo(location.path),
     SignedIn() => null,

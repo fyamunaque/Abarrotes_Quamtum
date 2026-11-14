@@ -11,7 +11,6 @@ import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
 import '../shared/panel_note.dart';
-import '../shared/panel_tabs.dart';
 import 'rewards_tabs.dart';
 
 /// Recompensas › Configuración: encenderlas, cuándo vence el saldo, el
@@ -29,7 +28,7 @@ class AdminRewardSettingsScreen extends ConsumerWidget {
     return AdminPage(
       title: 'Recompensas',
       children: [
-        const PanelTabs(tabs: rewardsTabs, current: Routes.adminRewardSettings),
+        const RewardsTabs(current: Routes.adminRewardSettings),
         const SizedBox(height: 16),
         if (!canManage) ...[
           const PanelNote(
