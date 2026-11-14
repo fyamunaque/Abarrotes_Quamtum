@@ -1,12 +1,15 @@
 import 'package:serverpod/serverpod.dart';
 
+import '../auth/firebase_auth_middleware.dart';
 import '../auth/guards.dart';
 import '../common/api_route.dart';
 import '../common/http_json.dart';
 import '../common/input_reader.dart';
+import '../common/money.dart';
 import '../common/pagination.dart';
 import '../generated/protocol.dart';
 import 'reward_ledger.dart';
+import 'reward_redemptions.dart';
 import 'reward_rule_input.dart';
 import 'rewards_admin_service.dart';
 import 'rewards_service.dart';
@@ -75,6 +78,62 @@ List<RouteEntry> rewardsRoutes(
             code!,
           );
           return jsonResponse(200, rewardsMeJson(me));
+        }),
+      ),
+    ),
+    (
+      '/rewards/catalog',
+      // Los premios que se pueden canjear hoy, el más barato primero, con lo
+      // que le falta al cliente para cada uno.
+      guards.signedIn(
+        ApiRoute(Method.get, (session, request) async {
+          InputReader.query(request, allowed: const {}).check();
+          final items = await rewards.catalog(session, request.currentUser);
+          return jsonResponse(200, [
+            for (final row in items) catalogItemJson(row),
+          ]);
+        }),
+      ),
+    ),
+    (
+      '/rewards/catalog/:id/redeem',
+      // Con el correo confirmado, como para pedir. Responde el vale.
+      guards.signedIn(
+        ApiRoute(Method.post, (session, request) async {
+          if (!request.firebaseIdentity.emailVerified) {
+            throw const ApiException.forbidden(
+              'Confirma tu correo para canjear premios: te enviamos un enlace.',
+            );
+          }
+          final voucher = await rewards.redeem(
+            session,
+            request.currentUser,
+            idParam(request),
+          );
+          return jsonResponse(201, rewardVoucherJson(voucher));
+        }),
+      ),
+    ),
+    (
+      '/rewards/me/vouchers',
+      // Sus vales: los disponibles primero. Los vencidos se marcan al leer.
+      guards.signedIn(
+        ApiRoute(Method.get, (session, request) async {
+          final query = InputReader.query(request, allowed: const {'status'});
+          final status = query.oneOf(
+            'status',
+            RewardVoucherStatus.values,
+            required: false,
+          );
+          query.check();
+          final vouchers = await rewards.vouchers(
+            session,
+            request.currentUser,
+            status: status,
+          );
+          return jsonResponse(200, [
+            for (final voucher in vouchers) rewardVoucherJson(voucher),
+          ]);
         }),
       ),
     ),
@@ -296,6 +355,41 @@ Map<String, Object?> rewardEntryJson(RewardEntryRow row) => {
   'orderNumber': row.orderNumber,
   'createdAt': row.entry.createdAt.toUtc().toIso8601String(),
 };
+
+/// Un premio del catálogo, como lo lee la app (`RewardCatalogItem`).
+Map<String, Object?> catalogItemJson(CatalogItem row) => {
+  'id': row.item.id.toString(),
+  'name': row.item.name,
+  'description': row.item.description,
+  'imageUrl': row.item.imageUrl,
+  'type': row.item.type.name,
+  'pointsCost': row.item.pointsCost,
+  'missingPoints': row.missingPoints,
+  'soldOut': row.soldOut,
+  'vipOnly': row.item.vipOnly,
+  'available': row.available,
+};
+
+/// Un vale, como lo lee la app (`RewardVoucher`). Los montos, como texto.
+Map<String, Object?> rewardVoucherJson(RewardVoucher voucher) => {
+  'id': voucher.id.toString(),
+  'code': voucher.code,
+  'name': voucher.name,
+  'type': voucher.type.name,
+  'amount': _money(voucher.amountCents),
+  'percent': voucher.percent,
+  'maxDiscount': _money(voucher.maxDiscountCents),
+  'minPurchase': _money(voucher.minPurchaseCents),
+  'productId': voucher.productId?.toString(),
+  'quantity': voucher.quantity,
+  'pointsSpent': voucher.pointsSpent,
+  'status': voucher.status.name,
+  'createdAt': voucher.createdAt.toUtc().toIso8601String(),
+  'expiresAt': voucher.expiresAt.toUtc().toIso8601String(),
+  'usedAt': voucher.usedAt?.toUtc().toIso8601String(),
+};
+
+String? _money(int? cents) => cents == null ? null : formatMoney(cents);
 
 Map<String, Object?> rewardSettingsJson(RewardSettings settings) => {
   'enabled': settings.enabled,

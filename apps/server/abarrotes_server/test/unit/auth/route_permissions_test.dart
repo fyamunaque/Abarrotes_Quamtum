@@ -191,6 +191,9 @@ void main() {
       'GET /rewards/me': 'cuenta',
       'GET /rewards/me/entries': 'cuenta',
       'POST /rewards/me/referrer': 'cuenta',
+      'GET /rewards/catalog': 'cuenta',
+      'POST /rewards/catalog/:id/redeem': 'cuenta',
+      'GET /rewards/me/vouchers': 'cuenta',
       // El panel: ver con rewards.view; cambiar con rewards.manage.
       'GET /rewards/settings': 'rewards.view',
       'PATCH /rewards/settings': 'rewards.manage',
