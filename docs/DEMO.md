@@ -32,8 +32,9 @@ Desde VS Code se levanta todo sin escribirlos: ver `docs/VSCODE.md`.
 
 4. **Datos de ejemplo**: el catálogo (9 categorías) con sus fotos, 40 pedidos de los últimos
    30 días, productos en las alertas y las recompensas encendidas (10 puntos por cada S/ 100,
-   50 por el primer pedido y 100 a cada uno por un referido). Si la base ya tiene algo, completa
-   lo que falta, también las fotos de los productos de ejemplo que no tienen una.
+   50 por el primer pedido y 100 a cada uno por un referido), con tres premios: S/ 10 menos por
+   100 puntos, el aceite de 1 L gratis por 150 y un mandil por 300. Si la base ya tiene algo,
+   completa lo que falta, también las fotos de los productos de ejemplo que no tienen una.
 
    ```powershell
    cd apps\server\abarrotes_server; dart run bin/seed_dev.dart
@@ -136,6 +137,13 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    - En el panel, **Recompensas**: el resumen del mes, las reglas (crear una campaña de puntos
      dobles con sus fechas), los clientes (abrir uno y **Dar o quitar puntos** con un motivo) y la
      configuración.
+   - **El canje:** con puntos suficientes (si faltan, dárselos desde el panel), en Mis recompensas
+     **Canjear** "S/ 10 menos". El vale aparece en "Mis vales"; en el carrito, **Usar un vale** lo
+     aplica en su propia línea y el pedido queda con el descuento. Cancelar ese pedido desde el
+     panel devuelve el vale.
+   - **El premio en tienda:** canjear el mandil y, en el panel, **Entregar vale** con su código
+     (sin importar espacios ni mayúsculas) y **Marcar entregado**. Desde la ficha del cliente,
+     **Anular vale** devuelve los puntos.
 6. **Categorías:** subir la foto de una y escribirle una descripción; en la tienda, la tarjeta de
    "Nuestras categorías" y el encabezado del catálogo filtrado ya la muestran.
 7. **Productos:**

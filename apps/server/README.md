@@ -107,6 +107,11 @@ infraestructura compartida; lo que un dominio necesita de otro llega por constru
      - No hace nada si el cliente de ejemplo ya tiene pedidos. Los de otras cuentas no cuentan.
    - **Alertas:** el yogurt vence en 3 días y la leche en 10 (si no tenían fecha). El mínimo de
      la lejía sube a 20, así queda en stock bajo junto con el azúcar agotado.
+   - **Recompensas:** encendidas (vencen a los 12 meses sin actividad; los VIP ganan ×1,5), con
+     tres reglas (10 puntos por cada S/ 100, 50 por el primer pedido y 100 a cada uno por un
+     referido) y tres premios: S/ 10 menos por 100 puntos, el aceite de 1 L gratis por 150 y un
+     mandil por 300, con 20 en stock. Nunca toca la configuración, una regla o un premio que ya
+     existe (por nombre).
 
    ```powershell
    dart run bin/seed_dev.dart

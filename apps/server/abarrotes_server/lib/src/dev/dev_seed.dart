@@ -115,10 +115,13 @@ Future<int> seedDevData(Session session, {DateTime Function()? now}) async {
 const devPhotosFolder = 'assets/seed/products';
 
 /// Las recompensas de ejemplo: la configuración encendida (vencen a los 12
-/// meses sin actividad; los VIP ganan ×1,5) y tres reglas, por nombre. Si
-/// ya hay configuración o una regla con ese nombre, no la toca. Correrlo de
-/// nuevo no hace nada. Devuelve cuántas reglas agregó.
-Future<int> seedDevRewards(
+/// meses sin actividad; los VIP ganan ×1,5), tres reglas y tres premios,
+/// por nombre: S/ 10 menos por 100 puntos, el aceite de 1 L gratis por 150
+/// (si el catálogo de ejemplo ya está) y un mandil por 300, con 20 en stock.
+/// Si ya hay configuración, o una regla o un premio con ese nombre, no lo
+/// toca. Correrlo de nuevo no hace nada. Devuelve cuántas reglas y cuántos
+/// premios agregó.
+Future<({int rules, int items})> seedDevRewards(
   Session session, {
   DateTime Function()? now,
 }) => session.db.transaction((transaction) async {
@@ -170,7 +173,56 @@ Future<int> seedDevRewards(
       if (!existing.contains(rule.name)) rule,
   ];
   await RewardRule.db.insert(session, missing, transaction: transaction);
-  return missing.length;
+
+  final existingItems = {
+    for (final item in await RewardItem.db.find(
+      session,
+      transaction: transaction,
+    ))
+      item.name,
+  };
+  final oil = await Product.db.findFirstRow(
+    session,
+    where: (product) => product.sku.equals('ACE-1L'),
+    transaction: transaction,
+  );
+  final items = [
+    RewardItem(
+      name: 'S/ 10 menos',
+      description: 'Para tu próximo pedido.',
+      type: RewardItemType.discountFixed,
+      pointsCost: 100,
+      amountCents: 1000,
+      voucherValidityDays: 30,
+      createdAt: at,
+    ),
+    if (oil != null)
+      RewardItem(
+        name: 'Aceite vegetal 1 L gratis',
+        description: 'Va como regalo en tu próximo pedido.',
+        type: RewardItemType.freeProduct,
+        pointsCost: 150,
+        productId: oil.id,
+        quantity: 1,
+        voucherValidityDays: 30,
+        createdAt: at,
+      ),
+    RewardItem(
+      name: "Mandil Neil's",
+      description: 'De tela, con el logo de la tienda. Se recoge en tienda.',
+      type: RewardItemType.inStorePrize,
+      pointsCost: 300,
+      stock: 20,
+      voucherValidityDays: 60,
+      createdAt: at,
+    ),
+  ];
+  final missingItems = [
+    for (final item in items)
+      if (!existingItems.contains(item.name)) item,
+  ];
+  await RewardItem.db.insert(session, missingItems, transaction: transaction);
+  return (rules: missing.length, items: missingItems.length);
 });
 
 /// Les pone su foto de ejemplo a los productos del seed que no tienen una.

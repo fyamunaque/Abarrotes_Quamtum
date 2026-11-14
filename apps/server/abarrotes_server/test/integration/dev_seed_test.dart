@@ -107,9 +107,16 @@ void main() {
     test('el seed deja las recompensas encendidas con sus reglas', () async {
       final session = sessionBuilder.build();
 
-      expect(await seedDevRewards(session, now: () => testNow), 3);
+      // Sin el catálogo, el premio del producto gratis no entra.
+      expect(await seedDevRewards(session, now: () => testNow), (
+        rules: 3,
+        items: 2,
+      ));
       // Correrlo de nuevo no duplica nada ni toca lo que ya está.
-      expect(await seedDevRewards(session, now: () => testNow), 0);
+      expect(await seedDevRewards(session, now: () => testNow), (
+        rules: 0,
+        items: 0,
+      ));
 
       final settings = (await RewardSettings.db.find(session)).single;
       expect(settings.enabled, isTrue);
@@ -135,6 +142,48 @@ void main() {
       expect(
         (rules['Referidos']!.inviterPoints, rules['Referidos']!.inviteePoints),
         (100, 100),
+      );
+    });
+
+    test('el seed deja tres premios de ejemplo', () async {
+      final session = sessionBuilder.build();
+      await seedDevData(session, now: () => testNow);
+
+      expect(await seedDevRewards(session, now: () => testNow), (
+        rules: 3,
+        items: 3,
+      ));
+      expect(await seedDevRewards(session, now: () => testNow), (
+        rules: 0,
+        items: 0,
+      ));
+
+      final items = {
+        for (final item in await RewardItem.db.find(session)) item.name: item,
+      };
+      expect(items.keys, {
+        'S/ 10 menos',
+        'Aceite vegetal 1 L gratis',
+        "Mandil Neil's",
+      });
+      final discount = items['S/ 10 menos']!;
+      expect(
+        (discount.type, discount.amountCents, discount.pointsCost),
+        (RewardItemType.discountFixed, 1000, 100),
+      );
+      final oil = items['Aceite vegetal 1 L gratis']!;
+      final aceite = await Product.db.findFirstRow(
+        session,
+        where: (product) => product.sku.equals('ACE-1L'),
+      );
+      expect(
+        (oil.type, oil.productId, oil.quantity, oil.pointsCost),
+        (RewardItemType.freeProduct, aceite!.id, 1, 150),
+      );
+      final apron = items["Mandil Neil's"]!;
+      expect(
+        (apron.type, apron.pointsCost, apron.stock),
+        (RewardItemType.inStorePrize, 300, 20),
       );
     });
 
