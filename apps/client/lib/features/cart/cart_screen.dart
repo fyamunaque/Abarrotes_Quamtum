@@ -30,6 +30,7 @@ import '../shared/verify_email_notice.dart';
 import '../shared/vip_tag.dart';
 import '../../theme/palette.dart';
 import 'cart_ticket.dart';
+import 'voucher_picker.dart';
 
 /// El carrito: cambiar cantidades, quitar productos, ver el total y hacer el
 /// pedido. El total sale de la cotización del servidor ([cartQuoteProvider],
@@ -127,7 +128,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 key: ValueKey(line.product.id),
               ),
             for (final gift in quote?.gifts ?? const <OrderLine>[])
-              _GiftLine(gift),
+              _GiftLine(
+                gift,
+                voucherName: gift.fromReward ? quote?.voucher?.name : null,
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -147,6 +151,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             label: const Text('¿Tienes un código?'),
           ),
         ),
+        // Los vales de recompensas que sirven para este carrito.
+        VoucherButton(quote: quote),
       ],
     );
     final summary = Column(
@@ -154,8 +160,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       children: [
         CartTicket(
           subtotalCents: quote?.subtotalCents ?? cart.totalCents,
-          discountCents: quote?.discountCents ?? 0,
+          discountCents: quote?.promotionDiscountCents ?? 0,
           totalCents: totalCents,
+          voucherName: quote?.voucher?.name,
+          voucherDiscountCents: quote?.voucherDiscountCents ?? 0,
         ),
         if (quote?.pointsEstimate case final points? when points > 0)
           _PointsNote(points),
@@ -304,11 +312,13 @@ class _CartLineTile extends ConsumerWidget {
   }
 }
 
-/// Un regalo de la cotización: "1 × Sal 1 kg" y "Regalo".
+/// Un regalo de la cotización: "1 × Sal 1 kg" y "Regalo". El de un vale
+/// dice de cuál ([voucherName]).
 class _GiftLine extends StatelessWidget {
-  const _GiftLine(this.gift);
+  const _GiftLine(this.gift, {this.voucherName});
 
   final OrderLine gift;
+  final String? voucherName;
 
   @override
   Widget build(BuildContext context) {
@@ -327,9 +337,21 @@ class _GiftLine extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              '${gift.quantity} × ${gift.name}',
-              style: theme.textTheme.titleSmall,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${gift.quantity} × ${gift.name}',
+                  style: theme.textTheme.titleSmall,
+                ),
+                if (voucherName case final name?)
+                  Text(
+                    'De tu vale: $name',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: context.palette.inkMuted,
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 8),

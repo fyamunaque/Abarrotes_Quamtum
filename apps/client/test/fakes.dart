@@ -1140,9 +1140,25 @@ class FakeOrderRepository implements OrderRepository {
   /// Los puntos de recompensas que dice la cotización por defecto.
   int pointsEstimate = 0;
 
+  /// Los vales de la cuenta que ofrece la cotización por defecto: los que
+  /// llegan a su compra mínima. Uno fijo descuenta su monto; uno de
+  /// producto gratis agrega el regalo.
+  List<VoucherOffer> voucherOffers = const [];
+
+  /// El vale con que se pidió cada cotización.
+  final quoteVoucherIds = <String?>[];
+
+  /// El vale con que se hizo cada pedido.
+  final placedVoucherIds = <String?>[];
+
   @override
-  Future<Quote> quote(List<QuoteLineRequest> lines, {String? idToken}) async {
+  Future<Quote> quote(
+    List<QuoteLineRequest> lines, {
+    String? idToken,
+    String? voucherId,
+  }) async {
     quotes.add((lines, idToken));
+    quoteVoucherIds.add(voucherId);
     if (quoteFailure case final failure?) throw failure;
     if (quoteWith case final quoteWith?) {
       return quoteWith(lines).forRequest(lines);
@@ -1158,13 +1174,53 @@ class FakeOrderRepository implements OrderRepository {
           ),
     ];
     final total = priced.fold(0, (sum, line) => sum + line.lineTotalCents);
+    final usable = [
+      for (final offer in voucherOffers)
+        if (total >= (offer.minPurchaseCents ?? 0)) offer,
+    ];
+    final notices = <String>[];
+    AppliedVoucher? applied;
+    if (voucherId != null) {
+      final offer = voucherOffers
+          .where((offer) => offer.id == voucherId)
+          .firstOrNull;
+      if (offer == null) {
+        notices.add('Este vale ya no está disponible');
+      } else if (!usable.contains(offer)) {
+        notices.add('Compra mínima S/ ${offer.minPurchaseCents! ~/ 100}');
+      } else if (offer.type == 'freeProduct') {
+        final product = await catalog.product(offer.productId!);
+        priced.add(
+          OrderLine(
+            productId: product.id,
+            name: product.name,
+            quantity: offer.quantity ?? 1,
+            unitPriceCents: 0,
+            isGift: true,
+            fromReward: true,
+          ),
+        );
+        applied = (id: offer.id, name: offer.name, discountCents: 0);
+      } else {
+        final amount = offer.amountCents ?? 0;
+        applied = (
+          id: offer.id,
+          name: offer.name,
+          discountCents: amount < total ? amount : total,
+        );
+      }
+    }
+    final discount = applied?.discountCents ?? 0;
     return Quote(
       lines: priced,
       subtotalCents: total,
-      discountCents: 0,
-      totalCents: total,
+      discountCents: discount,
+      totalCents: total - discount,
+      notices: notices,
       requested: lines,
       pointsEstimate: pointsEstimate,
+      vouchers: usable,
+      voucher: applied,
     );
   }
 
@@ -1174,10 +1230,12 @@ class FakeOrderRepository implements OrderRepository {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
     String? deliveryAddress,
     required List<OrderLineRequest> lines,
+    String? voucherId,
   }) async {
     tokens.add(idToken);
     if (failure case final failure?) throw failure;
     placed.add(lines);
+    placedVoucherIds.add(voucherId);
     deliveries.add((fulfillmentType, deliveryAddress));
     final pickup = fulfillmentType == FulfillmentType.pickup;
     final changes = <PriceChange>[];
@@ -2057,7 +2115,11 @@ class FakeRewardsRepository implements RewardsRepository {
     RewardsMe? me,
     List<RewardEntry> entries = const [],
     this.codes = const {'BETO2345'},
-  }) : current =
+    List<RewardCatalogItem> catalog = const [],
+    List<RewardVoucher> vouchers = const [],
+  }) : catalogItems = [...catalog],
+       voucherList = [...vouchers],
+       current =
            me ??
            const RewardsMe(
              enabled: true,
@@ -2074,6 +2136,53 @@ class FakeRewardsRepository implements RewardsRepository {
 
   /// Los códigos que se mandaron como "quién me invitó".
   final referrers = <String>[];
+
+  /// Los premios del catálogo y los vales de la cuenta.
+  final List<RewardCatalogItem> catalogItems;
+  final List<RewardVoucher> voucherList;
+
+  /// Los premios canjeados, por id.
+  final redeemed = <String>[];
+
+  /// Si no es null, `redeem` falla con esto (p. ej. 409 sin puntos).
+  ApiFailure? redeemFailure;
+
+  @override
+  Future<List<RewardCatalogItem>> catalog() async => catalogItems;
+
+  /// Como el servidor: descuenta los puntos y deja un vale disponible por
+  /// 30 días, con el código CANJE1XY, CANJE2XY…
+  @override
+  Future<RewardVoucher> redeem(String itemId) async {
+    redeemed.add(itemId);
+    if (redeemFailure case final failure?) throw failure;
+    final item = catalogItems.firstWhere((item) => item.id == itemId);
+    final now = DateTime.now().toUtc();
+    final voucher = RewardVoucher(
+      id: 'vale-${redeemed.length}',
+      code: 'CANJE${redeemed.length}XY',
+      name: item.name,
+      type: item.type,
+      pointsSpent: item.pointsCost,
+      status: RewardVoucherStatus.available,
+      createdAt: now,
+      expiresAt: now.add(const Duration(days: 30)),
+    );
+    voucherList.insert(0, voucher);
+    current = RewardsMe(
+      enabled: current.enabled,
+      pointsName: current.pointsName,
+      balance: current.balance - item.pointsCost,
+      referralCode: current.referralCode,
+      expiresAt: current.expiresAt,
+      canSetReferrer: current.canSetReferrer,
+      vipMultiplier: current.vipMultiplier,
+    );
+    return voucher;
+  }
+
+  @override
+  Future<List<RewardVoucher>> vouchers() async => voucherList;
 
   @override
   Future<RewardsMe> me() async => current;

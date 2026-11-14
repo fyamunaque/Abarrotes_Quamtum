@@ -12,6 +12,7 @@ import '../session/session.dart';
 import '../session/session_provider.dart';
 import 'cart.dart';
 import 'cart_storage.dart';
+import 'cart_voucher_provider.dart';
 
 /// El carrito. Queda guardado en el dispositivo ([cartStorageProvider]): sigue
 /// ahí al recargar o volver a abrir la app.
@@ -84,6 +85,7 @@ class CartNotifier extends Notifier<Cart> {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
     String? deliveryAddress,
     Quote? quote,
+    String? voucherId,
   }) async {
     final lines = state.lines;
     if (lines.isEmpty) throw const ApiFailure('Tu carrito está vacío.');
@@ -107,8 +109,11 @@ class CartNotifier extends Notifier<Cart> {
                       ?.lineTotalCents,
                 ),
             ],
+            voucherId: voucherId,
           );
       state = const Cart();
+      // El vale ya se usó (o el pedido salió sin él).
+      ref.read(cartVoucherProvider.notifier).choose(null);
       ref.read(placedOrderProvider.notifier).set(order);
       ref
         ..invalidate(myOrdersProvider)

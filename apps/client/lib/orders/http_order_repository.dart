@@ -22,6 +22,7 @@ class HttpOrderRepository implements OrderRepository {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
     String? deliveryAddress,
     required List<OrderLineRequest> lines,
+    String? voucherId,
   }) async {
     final json = await _api.post(
       '/orders',
@@ -41,6 +42,7 @@ class HttpOrderRepository implements OrderRepository {
                 'lineTotal': cents / 100,
             },
         ],
+        'voucherId': ?voucherId,
       },
       idToken: idToken,
       fallback: 'No se pudo hacer el pedido.',
@@ -49,7 +51,11 @@ class HttpOrderRepository implements OrderRepository {
   }
 
   @override
-  Future<Quote> quote(List<QuoteLineRequest> lines, {String? idToken}) async {
+  Future<Quote> quote(
+    List<QuoteLineRequest> lines, {
+    String? idToken,
+    String? voucherId,
+  }) async {
     final json = await _api.post(
       '/orders/quote',
       {
@@ -57,6 +63,7 @@ class HttpOrderRepository implements OrderRepository {
           for (final line in lines)
             {'productId': line.productId, 'quantity': line.quantity},
         ],
+        'voucherId': ?voucherId,
       },
       idToken: idToken,
       fallback: 'No pudimos calcular las promociones.',

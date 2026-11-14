@@ -5,6 +5,7 @@ import '../orders/order.dart';
 import '../session/session_provider.dart';
 import 'cart_provider.dart';
 import 'cart_quote_provider.dart';
+import 'cart_voucher_provider.dart';
 
 /// Cómo se confirma el pedido del carrito: el tipo de entrega elegido, si se
 /// está enviando y el error del último intento.
@@ -48,6 +49,19 @@ class CheckoutNotifier extends Notifier<Checkout> {
     if (state.busy) return null;
     final type = state.fulfillmentType;
     state = Checkout(fulfillmentType: type, busy: true);
+    // La que muestra el carrito, si es la de cómo está ahora.
+    final quote = shownQuote(
+      ref.read(cartProvider),
+      ref.read(cartQuoteProvider),
+      ref.read(sessionProvider),
+    );
+    // El vale elegido, salvo que la cotización diga que no sirve (el aviso
+    // ya lo explica): entonces se pide sin él. Sin cotización, decide el
+    // servidor.
+    final chosen = ref.read(cartVoucherProvider);
+    final voucherId = quote == null || quote.voucher?.id == chosen
+        ? chosen
+        : null;
     try {
       final order = await ref
           .read(cartProvider.notifier)
@@ -56,12 +70,8 @@ class CheckoutNotifier extends Notifier<Checkout> {
             deliveryAddress: type == FulfillmentType.delivery
                 ? deliveryAddress
                 : null,
-            // La que muestra el carrito, si es la de cómo está ahora.
-            quote: shownQuote(
-              ref.read(cartProvider),
-              ref.read(cartQuoteProvider),
-              ref.read(sessionProvider),
-            ),
+            quote: quote,
+            voucherId: voucherId,
           );
       if (ref.mounted) state = Checkout(fulfillmentType: type);
       return order;

@@ -14,6 +14,17 @@ abstract interface class RewardsRepository {
 
   /// Guarda quién la invitó, con su código escrito como sea.
   Future<RewardsMe> setReferrer(String code);
+
+  /// Los premios que se pueden canjear hoy, con lo que le falta para cada
+  /// uno.
+  Future<List<RewardCatalogItem>> catalog();
+
+  /// Canjea el premio [itemId] y devuelve el vale. Si no se puede, 409 o 403
+  /// con el motivo ("No te alcanzan los puntos: te faltan 70").
+  Future<RewardVoucher> redeem(String itemId);
+
+  /// Sus vales: los disponibles primero, el que vence antes arriba.
+  Future<List<RewardVoucher>> vouchers();
 }
 
 /// [RewardsRepository] contra `/rewards/me` y sus subrutas.
@@ -47,5 +58,43 @@ class HttpRewardsRepository implements RewardsRepository {
       'code': code.trim(),
     }, fallback: 'No se pudo guardar el código.');
     return decodeResponse(() => RewardsMe.fromJson(json));
+  }
+
+  @override
+  Future<List<RewardCatalogItem>> catalog() async {
+    final json = await _api.get(
+      '/rewards/catalog',
+      fallback: 'No se pudieron cargar los premios.',
+    );
+    return decodeResponse(
+      () => [
+        for (final item in json as List<Object?>)
+          RewardCatalogItem.fromJson(item),
+      ],
+    );
+  }
+
+  @override
+  Future<RewardVoucher> redeem(String itemId) async {
+    final json = await _api.post(
+      '/rewards/catalog/${Uri.encodeComponent(itemId)}/redeem',
+      null,
+      fallback: 'No se pudo canjear el premio.',
+    );
+    return decodeResponse(() => RewardVoucher.fromJson(json));
+  }
+
+  @override
+  Future<List<RewardVoucher>> vouchers() async {
+    final json = await _api.get(
+      '/rewards/me/vouchers',
+      fallback: 'No se pudieron cargar tus vales.',
+    );
+    return decodeResponse(
+      () => [
+        for (final voucher in json as List<Object?>)
+          RewardVoucher.fromJson(voucher),
+      ],
+    );
   }
 }

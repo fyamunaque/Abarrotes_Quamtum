@@ -7,18 +7,27 @@ import '../../theme/palette.dart';
 /// El resumen del carrito, como un ticket: sobre el panel cálido
 /// ([NeilsPalette.surfaceAlt]) y con el borde de arriba perforado. Siempre
 /// "Subtotal", "Total estimado" y la nota de que el precio final lo confirma
-/// la tienda; "Descuentos", solo si hay.
+/// la tienda; "Descuentos" (las promociones) y el vale ("Vale: S/ 10
+/// menos"), cada uno en su línea y solo si descuentan algo.
 class CartTicket extends StatelessWidget {
   const CartTicket({
     super.key,
     required this.subtotalCents,
     required this.discountCents,
     required this.totalCents,
+    this.voucherName,
+    this.voucherDiscountCents = 0,
   });
 
   final int subtotalCents;
+
+  /// Lo que ahorran las promociones (sin el vale).
   final int discountCents;
   final int totalCents;
+
+  /// El vale aplicado y lo que descuenta.
+  final String? voucherName;
+  final int voucherDiscountCents;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +57,15 @@ class CartTicket extends StatelessWidget {
                 row(
                   'Descuentos',
                   '−${formatSoles(discountCents)}',
+                  color: palette.positive,
+                ),
+              ],
+              if (voucherName case final name?
+                  when voucherDiscountCents > 0) ...[
+                const SizedBox(height: 4),
+                row(
+                  'Vale: $name',
+                  '−${formatSoles(voucherDiscountCents)}',
                   color: palette.positive,
                 ),
               ],
