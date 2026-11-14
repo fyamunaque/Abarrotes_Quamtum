@@ -292,6 +292,7 @@ void main() {
             'unitPrice': '3.9',
             'lineTotal': '7.8',
             'isGift': false,
+            'fromReward': false,
             'promotions': <Object?>[],
             'orderId': latest.id.toString(),
             'productId': shop.arroz.id.toString(),

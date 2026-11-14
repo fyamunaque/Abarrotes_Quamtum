@@ -9,7 +9,8 @@ import 'rewards_push.dart';
 import 'vip_status.dart';
 
 /// Lo que las recompensas hacen con los pedidos (ver [OrderEvents]): al
-/// entregarse, acreditan los puntos de compra; la cotización los estima.
+/// entregarse, acreditan los puntos de compra; la cotización los estima; al
+/// cancelarse, devuelven el vale que usó.
 class RewardsOrderEvents implements OrderEvents {
   RewardsOrderEvents({
     required this._ledger,
@@ -111,12 +112,56 @@ class RewardsOrderEvents implements OrderEvents {
       ) ==
       0;
 
+  /// El vale que usó [order] vuelve a estar disponible. Si para entonces ya
+  /// venció, se devuelven sus puntos (`refunded`) y queda anulado.
   @override
   Future<void> cancelled(
     Session session,
     Order order,
     Transaction transaction,
-  ) async {}
+  ) async {
+    final voucher = await RewardVoucher.db.findFirstRow(
+      session,
+      where: (voucher) =>
+          voucher.orderId.equals(order.id) &
+          voucher.status.equals(RewardVoucherStatus.used),
+      lockMode: LockMode.forUpdate,
+      transaction: transaction,
+    );
+    if (voucher == null) return;
+    if (_ledger.now().isBefore(voucher.expiresAt)) {
+      await RewardVoucher.db.updateRow(
+        session,
+        voucher.copyWith(
+          status: RewardVoucherStatus.available,
+          orderId: null,
+          usedAt: null,
+        ),
+        transaction: transaction,
+      );
+      return;
+    }
+    await RewardVoucher.db.updateRow(
+      session,
+      voucher.copyWith(
+        status: RewardVoucherStatus.cancelled,
+        cancelReason:
+            'Se canceló el pedido N.º ${order.number} y el vale ya había '
+            'vencido',
+      ),
+      transaction: transaction,
+    );
+    await _ledger.credit(
+      session,
+      userId: voucher.userId,
+      points: voucher.pointsSpent,
+      kind: RewardEntryKind.refunded,
+      idempotencyKey: 'voucher-refund:${voucher.id}',
+      voucherId: voucher.id,
+      reason: 'Por tu vale vencido: ${voucher.name}',
+      transaction: transaction,
+    );
+  }
 
   @override
   void announce(Order order) => _push.announce(order);
