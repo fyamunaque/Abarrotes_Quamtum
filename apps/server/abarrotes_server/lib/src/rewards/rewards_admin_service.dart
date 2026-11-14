@@ -6,25 +6,42 @@ import '../common/pagination.dart';
 import '../common/store_time.dart';
 import '../generated/protocol.dart' hide AuditLogRepository;
 import '../staff/audit_log_repository.dart';
+import 'reward_items_admin.dart';
 import 'reward_ledger.dart';
+import 'reward_vouchers_admin.dart';
 
 /// Un cliente en el listado del panel, con su saldo (0 si ya venció).
 typedef CustomerPoints = ({User user, int balance, DateTime? expiresAt});
 
-/// Un cliente en el panel: su cuenta de puntos y sus últimos movimientos.
+/// Un cliente en el panel: su cuenta de puntos, sus últimos movimientos y
+/// sus últimos vales.
 typedef CustomerRewards = ({
   User user,
   RewardAccount account,
   DateTime? expiresAt,
   List<RewardEntryRow> entries,
+  List<RewardVoucher> vouchers,
 });
 
-/// Lo que se movió en el mes de la tienda: dado, canjeado, vencido y el
-/// neto de los ajustes del personal.
-typedef RewardSummary = ({int earned, int redeemed, int expired, int adjusted});
+/// Un premio entre los más canjeados.
+typedef TopItem = ({UuidValue id, String name, int redeemed});
+
+/// Lo que se movió en el mes de la tienda (dado, canjeado, vencido, el neto
+/// de los ajustes del personal y lo devuelto por vales anulados), los vales
+/// disponibles hoy y los 5 premios más canjeados (sin los anulados).
+typedef RewardSummary = ({
+  int earned,
+  int redeemed,
+  int expired,
+  int adjusted,
+  int refunded,
+  int availableVouchers,
+  List<TopItem> topItems,
+});
 
 /// Las recompensas desde el panel: la configuración, las reglas, los clientes
-/// con sus saldos, los ajustes del personal y el resumen del mes.
+/// con sus saldos, los ajustes del personal y el resumen del mes. El
+/// catálogo ([items]) y los vales ([vouchers]) van en sus propias clases.
 class RewardsAdminService {
   RewardsAdminService({
     required this._ledger,
@@ -35,6 +52,12 @@ class RewardsAdminService {
   final RewardLedger _ledger;
   final AuditLogRepository _audit;
   final DateTime Function() _now;
+
+  /// El catálogo de premios.
+  late final items = RewardItemsAdmin(audit: _audit, now: _now);
+
+  /// Buscar, entregar y anular vales.
+  late final vouchers = RewardVouchersAdmin(ledger: _ledger, audit: _audit);
 
   Future<RewardSettings> settings(Session session) => _ledger.settings(session);
 
@@ -206,7 +229,8 @@ class RewardsAdminService {
   }
 
   /// El cliente [userId] (404 si no existe) con su cuenta (con el
-  /// vencimiento aplicado) y sus últimos 20 movimientos.
+  /// vencimiento aplicado), sus últimos 20 movimientos y sus últimos 20
+  /// vales.
   Future<CustomerRewards> customer(Session session, UuidValue userId) async {
     final user = await User.db.findById(session, userId);
     if (user == null) throw const ApiException(404, 'Cliente no encontrado');
@@ -225,6 +249,7 @@ class RewardsAdminService {
       account: account,
       expiresAt: _ledger.expiresAt(account, settings),
       entries: entries,
+      vouchers: await vouchers.ofCustomer(session, userId),
     );
   }
 
@@ -271,7 +296,8 @@ class RewardsAdminService {
     return customer(session, userId);
   }
 
-  /// Lo que se movió desde el primer día del mes de la tienda.
+  /// Lo que se movió desde el primer día del mes de la tienda, los vales
+  /// disponibles y los premios más canjeados.
   Future<RewardSummary> summary(Session session) async {
     final since = storeDayStart(startOfMonth(storeDay(_now())));
     final entries = await RewardPointEntry.db.find(
@@ -281,11 +307,38 @@ class RewardsAdminService {
     int sum(RewardEntryKind kind) => entries
         .where((entry) => entry.kind == kind)
         .fold(0, (total, entry) => total + entry.points);
+    final now = _ledger.now();
+    final available = await RewardVoucher.db.count(
+      session,
+      where: (voucher) =>
+          voucher.status.equals(RewardVoucherStatus.available) &
+          (voucher.expiresAt > now),
+    );
+    final counts = await redeemedCounts(session);
+    final top =
+        (counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+            .take(5)
+            .toList();
+    final topIds = <UuidValue>{for (final entry in top) entry.key};
+    final names = {
+      if (topIds.isNotEmpty)
+        for (final item in await RewardItem.db.find(
+          session,
+          where: (item) => item.id.inSet(topIds),
+        ))
+          item.id!: item.name,
+    };
     return (
       earned: sum(RewardEntryKind.earned),
       redeemed: -sum(RewardEntryKind.redeemed),
       expired: -sum(RewardEntryKind.expired),
       adjusted: sum(RewardEntryKind.adjusted),
+      refunded: sum(RewardEntryKind.refunded),
+      availableVouchers: available,
+      topItems: [
+        for (final entry in top)
+          (id: entry.key, name: names[entry.key] ?? '', redeemed: entry.value),
+      ],
     );
   }
 

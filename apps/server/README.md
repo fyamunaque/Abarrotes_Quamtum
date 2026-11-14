@@ -272,9 +272,18 @@ promoción como días de Lima. Lo único distinto: los enums van como en los mod
 | `PATCH /rewards/rules/:id` | `rewards.manage` | Los campos de su tipo (el tipo no cambia); un campo opcional en `null` se borra. |
 | `DELETE /rewards/rules/:id` | `rewards.manage` | 204; 409 si ya dio puntos (se apaga con `active: false`). |
 | `GET /rewards/customers` | `rewards.view` | Paginado, por nombre, con `search` (nombre o correo): `{userId, name, email, balance, expiresAt}`. |
-| `GET /rewards/customers/:userId` | `rewards.view` | Su cuenta (`balance`, `expiresAt`, `referralCode`) y sus últimos 20 movimientos (`entries`). |
+| `GET /rewards/customers/:userId` | `rewards.view` | Su cuenta (`balance`, `expiresAt`, `referralCode`), sus últimos 20 movimientos (`entries`) y sus últimos 20 vales (`vouchers`, los disponibles primero). |
 | `POST /rewards/customers/:userId/adjustments` | `rewards.manage` | `{points, reason}`: dar o quitar puntos (de −100 000 a 100 000, sin 0) con un motivo de 5 a 200 caracteres. 409 si el saldo quedaría negativo. Queda en la bitácora. Responde como el GET del cliente. |
-| `GET /rewards/summary` | `rewards.view` | Lo del mes de la tienda: `{earned, redeemed, expired, adjusted}` (`adjusted` es el neto). |
+| `GET /rewards/summary` | `rewards.view` | Lo del mes de la tienda: `{earned, redeemed, expired, adjusted, refunded}` (`adjusted` es el neto; `refunded`, lo devuelto por vales anulados o vencidos en un pedido cancelado), los vales disponibles hoy (`availableVouchers`) y los 5 premios más canjeados de siempre, sin los anulados (`topItems: [{id, name, redeemed}]`). |
+| `GET /rewards/items` | `rewards.view` | El catálogo, los más nuevos primero, con `redeemed` (vales dados, sin los anulados). Fechas como días de la tienda y montos (`amount`, `maxDiscount`, `minPurchase`) en soles. |
+| `POST /rewards/items` | `rewards.manage` | `type` y los campos de su tipo (ver "Recompensas"); un campo de otro tipo es 400. `imageUrl`, como en las categorías: una URL http(s) (la foto se sube después). Queda en la bitácora. |
+| `PATCH /rewards/items/:id` | `rewards.manage` | Los campos de su tipo (el tipo no cambia); un campo opcional en `null` se borra. `imageUrl`: una URL http(s), `null` o la foto subida que ya tiene. Los premios no se borran: se apagan con `active: false`. |
+| `PUT /rewards/items/:id/image` | `rewards.manage` | La foto, tal cual (JPEG, PNG o WebP): se guarda de hasta 800 px y reemplaza a la que tenía. |
+| `DELETE /rewards/items/:id/image` | `rewards.manage` | Le quita la foto (y la borra si era una subida). |
+| `GET /images/rewards/:itemId/:file` | pública | La foto subida de un premio, con caché para siempre. |
+| `GET /rewards/vouchers/by-code/:code` | `rewards.deliver` | El vale con ese código (sin importar espacios ni mayúsculas): el premio, el estado y el cliente (`customer`). 404 si no existe. |
+| `POST /rewards/vouchers/:id/deliver` | `rewards.deliver` | Entrega un premio en tienda: queda `used`, con `deliveredByEmail` y `usedAt`, y en la bitácora. 400 si es un vale de pedido; 409 si ya se usó, se anuló o venció. |
+| `POST /rewards/vouchers/:id/cancel` | `rewards.manage` | `{reason}` de 5 a 200 caracteres: lo anula y devuelve sus puntos (`refunded`, con quién lo hizo). Solo un vale disponible (409 si no). Queda en la bitácora. |
 | `POST /inventory/movements` | `inventory.adjust` | `{productId, type, quantity, reason?}` con `type` igual a `incoming`, `outgoing` o `adjustment`. Actualiza `currentStock` y registra el movimiento a nombre de quien lo hace, en una sola transacción. Responde el movimiento con el stock nuevo. |
 | `GET /inventory/movements` | `inventory.view` | Historial paginado, el más reciente primero, cada uno con el pedido que lo originó (`order: {id, number}`, o null si se registró a mano). Filtros, que se combinan: `productId` (404 si el producto no existe), `origin` (`orders`: la salida de un pedido o su devolución al cancelarlo; `manual`: los que se registran en el panel), `categoryId`, `search` (el nombre o el SKU del producto, sin importar mayúsculas, y si es un número, también el N.º del pedido), `from` y `to` (días de Lima `AAAA-MM-DD`, ambos incluidos; 400 si `from` es posterior). |
 | `GET /inventory/alerts/low-stock` | `inventory.view` | `{data}`: productos activos con `currentStock <= minStock`, los más críticos primero, con `shortage` (lo que falta para el mínimo). |
@@ -515,6 +524,28 @@ el saldo, sin tareas programadas. Con el módulo apagado no se gana ni vence nad
 
 El multiplicador VIP se aplica al final y los puntos se redondean hacia abajo
 (`rewards/points_calculator.dart`).
+
+**El catálogo** (`RewardItem`): lo que se canjea, con su costo en puntos, sus fechas, el stock y el
+límite por cliente opcionales, si es solo para VIP y los días que dura el vale.
+
+| `type` | Campos | Qué da |
+|---|---|---|
+| `discountFixed` | `amount`, `minPurchase` | Un descuento fijo en un pedido, sin pasar del total |
+| `discountPercent` | `percent` (1 a 100), `maxDiscount`, `minPurchase` | Un porcentaje del pedido, con su tope |
+| `freeProduct` | `productId`, `quantity` (1 a 20) | El producto como regalo en un pedido, si alcanza el stock |
+| `inStorePrize` | — | Un premio que se entrega en la tienda al mostrar el código |
+
+**Canjear** (`RewardRedemptions`) bloquea la cuenta y después el premio, revisa el módulo, las
+fechas, si es solo VIP, el stock, el límite y el saldo (con el vencimiento ya aplicado), y deja un
+vale (`RewardVoucher`) con una copia del premio y su código de 8 caracteres. El movimiento
+`redeemed` lleva el vale.
+
+**El vale en el pedido**, por la interfaz `VoucherBenefits` (en `orders/`, la implementa
+`DbVoucherBenefits`): la cotización ofrece los vales que sirven para el carrito y aplica el elegido
+después de las promociones (`orders/voucher_discount.dart`); al pedir, el vale se bloquea después
+de los productos y queda `used`. Al cancelarse el pedido, `OrderEvents.cancelled` lo devuelve a
+`available` o, si ya venció, devuelve sus puntos. Los vales ya dados sirven aunque se apague el
+módulo. Un vale vencido se marca `expired` al leerlo.
 
 ### Avisos push (FCM)
 

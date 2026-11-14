@@ -205,6 +205,16 @@ void main() {
       'GET /rewards/customers/:userId': 'rewards.view',
       'POST /rewards/customers/:userId/adjustments': 'rewards.manage',
       'GET /rewards/summary': 'rewards.view',
+      'GET /rewards/items': 'rewards.view',
+      'POST /rewards/items': 'rewards.manage',
+      'PATCH /rewards/items/:id': 'rewards.manage',
+      'PUT /rewards/items/:id/image': 'rewards.manage',
+      'DELETE /rewards/items/:id/image': 'rewards.manage',
+      'GET /images/rewards/:itemId/:file': 'pública',
+      // Entregar vale: rewards.deliver; anular, rewards.manage.
+      'GET /rewards/vouchers/by-code/:code': 'rewards.deliver',
+      'POST /rewards/vouchers/:id/deliver': 'rewards.deliver',
+      'POST /rewards/vouchers/:id/cancel': 'rewards.manage',
     });
   });
 }

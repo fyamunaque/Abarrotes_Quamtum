@@ -7,7 +7,10 @@ import '../common/http_json.dart';
 import '../common/input_reader.dart';
 import '../common/money.dart';
 import '../common/pagination.dart';
+import '../common/photos.dart';
 import '../generated/protocol.dart';
+import 'reward_item_images.dart';
+import 'reward_item_input.dart';
 import 'reward_ledger.dart';
 import 'reward_redemptions.dart';
 import 'reward_rule_input.dart';
@@ -15,7 +18,8 @@ import 'rewards_admin_service.dart';
 import 'rewards_service.dart';
 
 /// Las rutas de recompensas: las del cliente (con su cuenta) y las del panel
-/// (ver con `rewards.view`; cambiar con `rewards.manage`).
+/// (ver con `rewards.view`; cambiar con `rewards.manage`; buscar y entregar
+/// vales con `rewards.deliver`).
 List<RouteEntry> rewardsRoutes(
   RewardsService rewards,
   Guards guards, {
@@ -23,6 +27,8 @@ List<RouteEntry> rewardsRoutes(
 }) {
   Route view(Route route) => guards.require(Permission.rewardsView, route);
   Route manage(Route route) => guards.require(Permission.rewardsManage, route);
+  Route deliver(Route route) =>
+      guards.require(Permission.rewardsDeliver, route);
 
   return [
     (
@@ -324,7 +330,175 @@ List<RouteEntry> rewardsRoutes(
             'redeemed': summary.redeemed,
             'expired': summary.expired,
             'adjusted': summary.adjusted,
+            'refunded': summary.refunded,
+            'availableVouchers': summary.availableVouchers,
+            'topItems': [
+              for (final item in summary.topItems)
+                {
+                  'id': item.id.toString(),
+                  'name': item.name,
+                  'redeemed': item.redeemed,
+                },
+            ],
           });
+        }),
+      ),
+    ),
+    (
+      '/rewards/items',
+      // El catálogo, los más nuevos primero, con los vales dados de cada uno.
+      view(
+        ApiRoute(Method.get, (session, request) async {
+          final items = await admin.items.items(session);
+          return jsonResponse(200, [
+            for (final (item, redeemed) in items)
+              rewardItemJson(item, redeemed: redeemed),
+          ]);
+        }),
+      ),
+    ),
+    (
+      '/rewards/items',
+      // `type` y los campos de su tipo (ver "Recompensas"); un campo de otro
+      // tipo es 400. Los montos llegan como número.
+      manage(
+        ApiRoute(Method.post, (session, request) async {
+          final json = await readJsonBody(request);
+          final item = readItem(json, readItemType(json));
+          final (saved, redeemed) = await admin.items.save(
+            session,
+            request.currentUser,
+            item,
+          );
+          return jsonResponse(201, rewardItemJson(saved, redeemed: redeemed));
+        }),
+      ),
+    ),
+    (
+      '/rewards/items/:id',
+      // Los campos de su tipo (el tipo no cambia); un campo opcional en
+      // null se borra.
+      manage(
+        ApiRoute(Method.patch, (session, request) async {
+          final (current, _) = await admin.items.item(
+            session,
+            idParam(request),
+          );
+          final item = readItem(
+            await readJsonBody(request),
+            current.type,
+            current: current,
+          );
+          final (saved, redeemed) = await admin.items.save(
+            session,
+            request.currentUser,
+            item,
+            previousImageUrl: current.imageUrl,
+          );
+          return jsonResponse(200, rewardItemJson(saved, redeemed: redeemed));
+        }),
+      ),
+    ),
+    (
+      '/rewards/items/:id/image',
+      // La foto, tal cual (sin JSON): JPEG, PNG o WebP. Se guarda procesada
+      // y reemplaza a la que tenía.
+      manage(
+        ApiRoute(Method.put, (session, request) async {
+          final photo = admin.items.processImage(await readPhotoBody(request));
+          final (item, redeemed) = await admin.items.setImage(
+            session,
+            idParam(request),
+            photo,
+          );
+          return jsonResponse(200, rewardItemJson(item, redeemed: redeemed));
+        }),
+      ),
+    ),
+    (
+      '/rewards/items/:id/image',
+      manage(
+        ApiRoute(Method.delete, (session, request) async {
+          final (item, redeemed) = await admin.items.removeImage(
+            session,
+            idParam(request),
+          );
+          return jsonResponse(200, rewardItemJson(item, redeemed: redeemed));
+        }),
+      ),
+    ),
+    (
+      '${RewardItemImages.urlPrefix}:itemId/:file',
+      // Pública, como el catálogo de la tienda. Cada foto subida tiene un
+      // nombre nuevo: el navegador la guarda en caché para siempre.
+      ApiRoute(Method.get, (session, request) async {
+        final photo = await admin.items.image(
+          session,
+          request.rawPathParameters[#itemId] ?? '',
+          request.rawPathParameters[#file] ?? '',
+        );
+        if (photo == null) throw const ApiException(404, 'Foto no encontrada');
+        return Response.ok(
+          body: Body.fromData(photo, mimeType: MimeType.parse('image/jpeg')),
+          headers: Headers.build((headers) {
+            headers['Cache-Control'] = const [
+              'public, max-age=31536000, immutable',
+            ];
+          }),
+        );
+      }),
+    ),
+    (
+      '/rewards/vouchers/by-code/:code',
+      // El código como lo dicta el cliente: sin importar espacios ni
+      // mayúsculas. Con el premio, el estado y el cliente.
+      deliver(
+        ApiRoute(Method.get, (session, request) async {
+          final code = Uri.decodeComponent(
+            request.rawPathParameters[#code] ?? '',
+          );
+          final voucher = await admin.vouchers.byCode(session, code);
+          return jsonResponse(200, adminVoucherJson(voucher));
+        }),
+      ),
+    ),
+    (
+      '/rewards/vouchers/:id/deliver',
+      // Solo un premio en tienda disponible; 400 si es de un pedido y 409 si
+      // ya se usó, se anuló o venció. Queda en la bitácora.
+      deliver(
+        ApiRoute(Method.post, (session, request) async {
+          final voucher = await admin.vouchers.deliver(
+            session,
+            request.currentUser,
+            idParam(request),
+          );
+          return jsonResponse(200, adminVoucherJson(voucher));
+        }),
+      ),
+    ),
+    (
+      '/rewards/vouchers/:id/cancel',
+      // `{reason}` de 5 a 200 caracteres. Solo un vale disponible: sus
+      // puntos vuelven. Queda en la bitácora.
+      manage(
+        ApiRoute(Method.post, (session, request) async {
+          final body = InputReader.body(
+            await readJsonBody(request),
+            allowed: const {'reason'},
+          );
+          final reason = body.text('reason', maxLength: 200);
+          if (reason != null && reason.length < 5) {
+            body.reject('reason debe tener al menos 5 caracteres');
+          }
+          body.check();
+          final voucher = await admin.vouchers.cancel(
+            session,
+            request.currentUser,
+            idParam(request),
+            reason: reason!,
+          );
+          return jsonResponse(200, adminVoucherJson(voucher));
         }),
       ),
     ),
@@ -414,4 +588,24 @@ Map<String, Object?> customerRewardsJson(CustomerRewards customer) => {
   'expiresAt': customer.expiresAt?.toUtc().toIso8601String(),
   'referralCode': customer.account.referralCode,
   'entries': [for (final row in customer.entries) rewardEntryJson(row)],
+  'vouchers': [
+    for (final voucher in customer.vouchers) adminVoucherJson(voucher),
+  ],
+};
+
+/// Un vale, para el panel: como lo ve el cliente, más el pedido que lo
+/// usó, quién lo entregó, por qué se anuló y, si se cargó, el cliente.
+Map<String, Object?> adminVoucherJson(RewardVoucher voucher) => {
+  ...rewardVoucherJson(voucher),
+  'orderId': voucher.orderId?.toString(),
+  'deliveredByEmail': voucher.deliveredByEmail,
+  'cancelReason': voucher.cancelReason,
+  'customer': switch (voucher.user) {
+    final user? => {
+      'id': user.id.toString(),
+      'name': user.name,
+      'email': user.email,
+    },
+    null => null,
+  },
 };

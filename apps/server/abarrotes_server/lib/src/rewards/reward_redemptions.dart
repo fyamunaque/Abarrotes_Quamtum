@@ -23,6 +23,39 @@ bool itemOnSale(RewardItem item, DateTime at) =>
     (item.startDate == null || !at.isBefore(item.startDate!)) &&
     (item.endDate == null || at.isBefore(item.endDate!));
 
+/// Pasa a `expired` los vales disponibles cuyo `expiresAt` ya pasó en [now]
+/// (de [userId], o de todos). Es un solo UPDATE condicionado: si otra
+/// transacción usó o anuló el vale antes, ese queda como lo dejó.
+Future<void> expireVouchers(
+  Session session,
+  DateTime now, {
+  UuidValue? userId,
+  Transaction? transaction,
+}) => RewardVoucher.db.updateWhere(
+  session,
+  columnValues: (voucher) => [voucher.status(RewardVoucherStatus.expired)],
+  where: (voucher) =>
+      (userId == null ? Constant.bool(true) : voucher.userId.equals(userId)) &
+      voucher.status.equals(RewardVoucherStatus.available) &
+      (voucher.expiresAt <= now),
+  transaction: transaction,
+  noReturn: true,
+);
+
+/// [vouchers] (el más nuevo primero) con los disponibles adelante, el que
+/// vence antes primero.
+List<RewardVoucher> availableFirst(List<RewardVoucher> vouchers) {
+  final available = [
+    for (final voucher in vouchers)
+      if (voucher.status == RewardVoucherStatus.available) voucher,
+  ]..sort((a, b) => a.expiresAt.compareTo(b.expiresAt));
+  return [
+    ...available,
+    for (final voucher in vouchers)
+      if (voucher.status != RewardVoucherStatus.available) voucher,
+  ];
+}
+
 /// El catálogo de premios, los canjes y los vales de cada cliente.
 ///
 /// Canjear bloquea la cuenta y después el premio, siempre en ese orden: dos
@@ -215,44 +248,22 @@ class RewardRedemptions {
     User user, {
     RewardVoucherStatus? status,
   }) async {
-    await markExpired(session, userId: user.id!);
-    final vouchers = await RewardVoucher.db.find(
-      session,
-      where: (voucher) =>
-          voucher.userId.equals(user.id) &
-          (status == null
-              ? Constant.bool(true)
-              : voucher.status.equals(status)),
-      orderByList: (voucher) => [voucher.createdAt.desc(), voucher.id.desc()],
+    await expireVouchers(session, _ledger.now(), userId: user.id!);
+    return availableFirst(
+      await RewardVoucher.db.find(
+        session,
+        where: (voucher) =>
+            voucher.userId.equals(user.id) &
+            (status == null
+                ? Constant.bool(true)
+                : voucher.status.equals(status)),
+        orderByList: (voucher) => [
+          voucher.createdAt.desc(),
+          voucher.id.desc(),
+        ],
+      ),
     );
-    final available = [
-      for (final voucher in vouchers)
-        if (voucher.status == RewardVoucherStatus.available) voucher,
-    ]..sort((a, b) => a.expiresAt.compareTo(b.expiresAt));
-    return [
-      ...available,
-      for (final voucher in vouchers)
-        if (voucher.status != RewardVoucherStatus.available) voucher,
-    ];
   }
-
-  /// Pasa a `expired` los vales disponibles cuyo `expiresAt` ya pasó (de
-  /// [userId], o de todos). Es un solo UPDATE condicionado: si otra
-  /// transacción usó o anuló el vale antes, ese queda como lo dejó.
-  Future<void> markExpired(
-    Session session, {
-    UuidValue? userId,
-    Transaction? transaction,
-  }) => RewardVoucher.db.updateWhere(
-    session,
-    columnValues: (voucher) => [voucher.status(RewardVoucherStatus.expired)],
-    where: (voucher) =>
-        (userId == null ? Constant.bool(true) : voucher.userId.equals(userId)) &
-        voucher.status.equals(RewardVoucherStatus.available) &
-        (voucher.expiresAt <= _ledger.now()),
-    transaction: transaction,
-    noReturn: true,
-  );
 
   /// El vale de [item] para [user], con una copia del premio y su vigencia.
   /// Lo crea dentro de un savepoint: si el código salió repetido, se deshace
