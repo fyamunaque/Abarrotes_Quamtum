@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:neils/app.dart';
 import 'package:neils/features/admin/admin_shell.dart';
+import 'package:neils/features/shared/brand.dart';
 import 'package:neils/router/router.dart';
 import 'package:neils/session/session.dart';
 import 'package:neils/session/session_provider.dart';
@@ -158,6 +159,44 @@ void main() {
       }
     });
   }
+
+  testWidgets('a 320 px y con el texto al 130 %, la barra de arriba entra', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpPanel(tester, width: 320);
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NeilsLogo), findsOneWidget);
+  });
+
+  testWidgets('con muy poco espacio, el logo se achica en vez de salirse', (
+    tester,
+  ) async {
+    // Lo que le queda a la marca a 320 px con el texto al 130 %. El logo
+    // ya cargado: antes de cargar no tiene ancho.
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 45.8, child: PanelBrand()),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/images/neils_logo.png'),
+        tester.element(find.byType(PanelBrand)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('el menú del panel va sobre surfaceAlt', (tester) async {
     await pumpPanel(tester, width: 1280);
