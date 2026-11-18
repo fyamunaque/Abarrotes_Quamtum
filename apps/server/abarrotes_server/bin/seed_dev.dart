@@ -32,12 +32,21 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  final (products, photos, orders, rewards) = await pod.withSession(
+  final (
+    products,
+    photos,
+    orders,
+    rewards,
+    addresses,
+    storeLocation,
+  ) = await pod.withSession(
     (session) async => (
       await seedDevData(session),
       await seedDevPhotos(session),
       reset ? await resetDevOrders(session) : await seedDevOrders(session),
       await seedDevRewards(session),
+      await seedDevAddresses(session),
+      await seedDevStoreLocation(session),
     ),
     enableLogging: false,
   );
@@ -67,6 +76,17 @@ Future<void> main(List<String> args) async {
       (:final rules, :final items) =>
         'Recompensas: encendidas, con $rules reglas y $items premios de '
             'ejemplo.',
-    });
+    })
+    ..writeln(
+      addresses == 0
+          ? 'Direcciones: el cliente de ejemplo ya tenía las suyas.'
+          : 'Direcciones: Casa y Trabajo, con su ubicación, para el cliente '
+                'de ejemplo.',
+    )
+    ..writeln(
+      storeLocation
+          ? 'Tienda: ubicación de ejemplo (-12.0870, -77.0390).'
+          : 'Tienda: ya tenía su ubicación, no se tocó.',
+    );
   await pod.shutdown(exitProcess: false);
 }

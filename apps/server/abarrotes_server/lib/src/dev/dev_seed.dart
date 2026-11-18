@@ -11,6 +11,7 @@ import '../orders/pickup_code.dart';
 import '../products/product_images.dart';
 import '../promotions/promotion_labels.dart';
 import '../promotions/promotion_rules.dart';
+import '../store/store_settings_service.dart';
 
 /// Datos de ejemplo para probar la app contra el servidor local: las
 /// categorías de una bodega con sus productos, uno con promoción vigente por
@@ -224,6 +225,95 @@ Future<({int rules, int items})> seedDevRewards(
   await RewardItem.db.insert(session, missingItems, transaction: transaction);
   return (rules: missing.length, items: missingItems.length);
 });
+
+/// Las direcciones del cliente de ejemplo (`seed-cliente-demo`, que se crea
+/// si no está): "Casa" (la principal) y "Trabajo", con su ubicación, si
+/// todavía no tiene direcciones. La dirección de su perfil pasa a la libreta.
+/// Correrlo de nuevo no hace nada. Devuelve cuántas agregó.
+Future<int> seedDevAddresses(Session session) =>
+    session.db.transaction((transaction) async {
+      final customer =
+          await User.db.findFirstRow(
+            session,
+            where: (user) => user.firebaseUid.equals(_demoCustomerUid),
+            transaction: transaction,
+          ) ??
+          await User.db.insertRow(
+            session,
+            User(
+              firebaseUid: _demoCustomerUid,
+              email: 'cliente.demo@neils.pe',
+              name: 'Cliente de ejemplo',
+            ),
+            transaction: transaction,
+          );
+      final existing = await CustomerAddress.db.count(
+        session,
+        where: (address) => address.userId.equals(customer.id),
+        transaction: transaction,
+      );
+      if (existing > 0) return 0;
+      await CustomerAddress.db.insert(session, [
+        CustomerAddress(
+          userId: customer.id!,
+          kind: AddressKind.home,
+          line: 'Av. Arequipa 1234, Lince',
+          details: 'Dpto 402',
+          reference: 'Frente al parque',
+          latitude: -12.0853,
+          longitude: -77.0346,
+          isDefault: true,
+        ),
+        CustomerAddress(
+          userId: customer.id!,
+          kind: AddressKind.work,
+          line: 'Av. Javier Prado Este 2465, San Borja',
+          details: 'Piso 3',
+          latitude: -12.0889,
+          longitude: -77.0018,
+        ),
+      ], transaction: transaction);
+      if (customer.address != null) {
+        await User.db.updateRow(
+          session,
+          customer.copyWith(address: null),
+          columns: (user) => [user.address],
+          transaction: transaction,
+        );
+      }
+      return 2;
+    });
+
+/// La ubicación de ejemplo de la tienda (-12.0870, -77.0390), si todavía no
+/// tiene una: sobre los datos guardados o, sin ellos, sobre los de por
+/// defecto. Nunca pisa una ubicación que ya está. Devuelve si la guardó.
+Future<bool> seedDevStoreLocation(Session session) =>
+    session.db.transaction((transaction) async {
+      final current = await StoreSettings.db.findFirstRow(
+        session,
+        lockMode: LockMode.forUpdate,
+        transaction: transaction,
+      );
+      if (current?.latitude != null) return false;
+      final located = (current ?? StoreSettingsService.defaults).copyWith(
+        latitude: -12.087,
+        longitude: -77.039,
+      );
+      if (current == null) {
+        await StoreSettings.db.insertRow(
+          session,
+          located,
+          transaction: transaction,
+        );
+      } else {
+        await StoreSettings.db.updateRow(
+          session,
+          located,
+          transaction: transaction,
+        );
+      }
+      return true;
+    });
 
 /// Les pone su foto de ejemplo a los productos del seed que no tienen una.
 /// Nunca reemplaza una foto (subida o URL) que alguien ya puso. Correrlo de
