@@ -8,6 +8,8 @@ class StoreSettings {
     this.phone,
     this.openingHours,
     this.pickupInstructions,
+    this.latitude,
+    this.longitude,
   });
 
   factory StoreSettings.fromJson(Object? json) => switch (json) {
@@ -20,6 +22,8 @@ class StoreSettings {
         phone: map['phone'] as String?,
         openingHours: map['openingHours'] as String?,
         pickupInstructions: map['pickupInstructions'] as String?,
+        latitude: (map['latitude'] as num?)?.toDouble(),
+        longitude: (map['longitude'] as num?)?.toDouble(),
       ),
     _ => throw FormatException('No son los datos de la tienda', json),
   };
@@ -38,4 +42,9 @@ class StoreSettings {
 
   /// Qué hacer al llegar a recoger un pedido.
   final String? pickupInstructions;
+
+  /// Dónde está la tienda: el origen de "Ver en Maps". Van las dos o
+  /// ninguna.
+  final double? latitude;
+  final double? longitude;
 }

@@ -306,6 +306,12 @@ AdminOrder adminOrder(
   int? pointsEarned,
   String? rewardVoucherName,
   int rewardDiscountCents = 0,
+
+  /// La copia de la dirección guardada (solo a domicilio).
+  String? deliveryAddressLabel,
+  String? deliveryDetails,
+  String? deliveryReference,
+  ({double latitude, double longitude})? deliveryLocation,
 }) => AdminOrder(
   order: Order(
     id: id,
@@ -335,6 +341,10 @@ AdminOrder adminOrder(
     },
     discountCents: discountCents,
     deliveryAddress: pickupCode == null ? 'Av. Arequipa 123, Lince' : null,
+    deliveryAddressLabel: deliveryAddressLabel,
+    deliveryDetails: deliveryDetails,
+    deliveryReference: deliveryReference,
+    deliveryLocation: deliveryLocation,
     createdAt: DateTime.utc(2026, 10, day, 15, 30),
     lines:
         lines ??

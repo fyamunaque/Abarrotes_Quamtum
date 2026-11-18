@@ -34,6 +34,8 @@ void main() {
       'phone': null,
       'openingHours': 'Lun a sáb de 8 a 20 h',
       'pickupInstructions': 'Muestra tu código en caja.',
+      'latitude': -12.087,
+      'longitude': -77,
       'updatedAt': '2026-10-15T15:00:00.000Z',
     }).settings();
 
@@ -43,6 +45,7 @@ void main() {
     expect(store.phone, isNull);
     expect(store.openingHours, 'Lun a sáb de 8 a 20 h');
     expect(store.pickupInstructions, 'Muestra tu código en caja.');
+    expect((store.latitude, store.longitude), (-12.087, -77.0));
   });
 
   test(
@@ -75,10 +78,32 @@ void main() {
         'phone': '987654321',
         'openingHours': null,
         'pickupInstructions': null,
+        // Sin ubicación, se borra.
+        'latitude': null,
+        'longitude': null,
       });
       expect(saved.phone, '987654321');
     },
   );
+
+  test('guardar la ubicación de la tienda', () async {
+    await repository({
+      'name': "Neil's",
+      'address': 'Av. Arequipa 1234',
+      'latitude': -12.087,
+      'longitude': -77.039,
+    }).update(
+      const StoreSettings(
+        name: "Neil's",
+        address: 'Av. Arequipa 1234',
+        latitude: -12.087,
+        longitude: -77.039,
+      ),
+    );
+
+    final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+    expect((body['latitude'], body['longitude']), (-12.087, -77.039));
+  });
 
   test('una respuesta sin esa forma es un ApiFailure', () async {
     await expectLater(

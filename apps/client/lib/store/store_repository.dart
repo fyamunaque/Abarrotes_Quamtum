@@ -26,6 +26,8 @@ class HttpStoreRepository implements StoreRepository {
       'phone': settings.phone,
       'openingHours': settings.openingHours,
       'pickupInstructions': settings.pickupInstructions,
+      'latitude': settings.latitude,
+      'longitude': settings.longitude,
     }, fallback: 'No se pudieron guardar los datos de la tienda.');
     return decodeResponse(() => StoreSettings.fromJson(json));
   }
