@@ -29,6 +29,11 @@ abstract class Order
     int? subtotalCents,
     int? discountCents,
     this.deliveryAddress,
+    this.deliveryAddressLabel,
+    this.deliveryDetails,
+    this.deliveryReference,
+    this.deliveryLatitude,
+    this.deliveryLongitude,
     this.pickupCode,
     this.readyForPickupAt,
     this.deliveryCode,
@@ -58,6 +63,11 @@ abstract class Order
     int? subtotalCents,
     int? discountCents,
     String? deliveryAddress,
+    String? deliveryAddressLabel,
+    String? deliveryDetails,
+    String? deliveryReference,
+    double? deliveryLatitude,
+    double? deliveryLongitude,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -92,6 +102,14 @@ abstract class Order
       subtotalCents: jsonSerialization['subtotalCents'] as int?,
       discountCents: jsonSerialization['discountCents'] as int?,
       deliveryAddress: jsonSerialization['deliveryAddress'] as String?,
+      deliveryAddressLabel:
+          jsonSerialization['deliveryAddressLabel'] as String?,
+      deliveryDetails: jsonSerialization['deliveryDetails'] as String?,
+      deliveryReference: jsonSerialization['deliveryReference'] as String?,
+      deliveryLatitude: (jsonSerialization['deliveryLatitude'] as num?)
+          ?.toDouble(),
+      deliveryLongitude: (jsonSerialization['deliveryLongitude'] as num?)
+          ?.toDouble(),
       pickupCode: jsonSerialization['pickupCode'] as String?,
       readyForPickupAt: jsonSerialization['readyForPickupAt'] == null
           ? null
@@ -156,6 +174,20 @@ abstract class Order
   /// Solo a domicilio: el servidor la exige ahí; en recojo va null.
   String? deliveryAddress;
 
+  /// La copia de la dirección guardada que eligió el cliente (editarla o
+  /// borrarla después no cambia el pedido): su nombre ("Casa"), el detalle,
+  /// la referencia y la ubicación. Null en los pedidos de antes y en los de
+  /// una app que manda la dirección en texto.
+  String? deliveryAddressLabel;
+
+  String? deliveryDetails;
+
+  String? deliveryReference;
+
+  double? deliveryLatitude;
+
+  double? deliveryLongitude;
+
   /// Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   /// Lo genera el servidor; único en toda la tabla.
   String? pickupCode;
@@ -208,6 +240,11 @@ abstract class Order
     int? subtotalCents,
     int? discountCents,
     String? deliveryAddress,
+    String? deliveryAddressLabel,
+    String? deliveryDetails,
+    String? deliveryReference,
+    double? deliveryLatitude,
+    double? deliveryLongitude,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -233,6 +270,12 @@ abstract class Order
       'subtotalCents': subtotalCents,
       'discountCents': discountCents,
       if (deliveryAddress != null) 'deliveryAddress': deliveryAddress,
+      if (deliveryAddressLabel != null)
+        'deliveryAddressLabel': deliveryAddressLabel,
+      if (deliveryDetails != null) 'deliveryDetails': deliveryDetails,
+      if (deliveryReference != null) 'deliveryReference': deliveryReference,
+      if (deliveryLatitude != null) 'deliveryLatitude': deliveryLatitude,
+      if (deliveryLongitude != null) 'deliveryLongitude': deliveryLongitude,
       if (pickupCode != null) 'pickupCode': pickupCode,
       if (readyForPickupAt != null)
         'readyForPickupAt': readyForPickupAt?.toJson(),
@@ -262,6 +305,12 @@ abstract class Order
       'subtotalCents': subtotalCents,
       'discountCents': discountCents,
       if (deliveryAddress != null) 'deliveryAddress': deliveryAddress,
+      if (deliveryAddressLabel != null)
+        'deliveryAddressLabel': deliveryAddressLabel,
+      if (deliveryDetails != null) 'deliveryDetails': deliveryDetails,
+      if (deliveryReference != null) 'deliveryReference': deliveryReference,
+      if (deliveryLatitude != null) 'deliveryLatitude': deliveryLatitude,
+      if (deliveryLongitude != null) 'deliveryLongitude': deliveryLongitude,
       if (pickupCode != null) 'pickupCode': pickupCode,
       if (readyForPickupAt != null)
         'readyForPickupAt': readyForPickupAt?.toJson(),
@@ -326,6 +375,11 @@ class _OrderImpl extends Order {
     int? subtotalCents,
     int? discountCents,
     String? deliveryAddress,
+    String? deliveryAddressLabel,
+    String? deliveryDetails,
+    String? deliveryReference,
+    double? deliveryLatitude,
+    double? deliveryLongitude,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -347,6 +401,11 @@ class _OrderImpl extends Order {
          subtotalCents: subtotalCents,
          discountCents: discountCents,
          deliveryAddress: deliveryAddress,
+         deliveryAddressLabel: deliveryAddressLabel,
+         deliveryDetails: deliveryDetails,
+         deliveryReference: deliveryReference,
+         deliveryLatitude: deliveryLatitude,
+         deliveryLongitude: deliveryLongitude,
          pickupCode: pickupCode,
          readyForPickupAt: readyForPickupAt,
          deliveryCode: deliveryCode,
@@ -374,6 +433,11 @@ class _OrderImpl extends Order {
     int? subtotalCents,
     int? discountCents,
     Object? deliveryAddress = _Undefined,
+    Object? deliveryAddressLabel = _Undefined,
+    Object? deliveryDetails = _Undefined,
+    Object? deliveryReference = _Undefined,
+    Object? deliveryLatitude = _Undefined,
+    Object? deliveryLongitude = _Undefined,
     Object? pickupCode = _Undefined,
     Object? readyForPickupAt = _Undefined,
     Object? deliveryCode = _Undefined,
@@ -398,6 +462,21 @@ class _OrderImpl extends Order {
       deliveryAddress: deliveryAddress is String?
           ? deliveryAddress
           : this.deliveryAddress,
+      deliveryAddressLabel: deliveryAddressLabel is String?
+          ? deliveryAddressLabel
+          : this.deliveryAddressLabel,
+      deliveryDetails: deliveryDetails is String?
+          ? deliveryDetails
+          : this.deliveryDetails,
+      deliveryReference: deliveryReference is String?
+          ? deliveryReference
+          : this.deliveryReference,
+      deliveryLatitude: deliveryLatitude is double?
+          ? deliveryLatitude
+          : this.deliveryLatitude,
+      deliveryLongitude: deliveryLongitude is double?
+          ? deliveryLongitude
+          : this.deliveryLongitude,
       pickupCode: pickupCode is String? ? pickupCode : this.pickupCode,
       readyForPickupAt: readyForPickupAt is DateTime?
           ? readyForPickupAt
@@ -463,6 +542,36 @@ class OrderUpdateTable extends _is.UpdateTable<OrderTable> {
   _is.ColumnValue<String, String> deliveryAddress(String? value) =>
       _is.ColumnValue(
         table.deliveryAddress,
+        value,
+      );
+
+  _is.ColumnValue<String, String> deliveryAddressLabel(String? value) =>
+      _is.ColumnValue(
+        table.deliveryAddressLabel,
+        value,
+      );
+
+  _is.ColumnValue<String, String> deliveryDetails(String? value) =>
+      _is.ColumnValue(
+        table.deliveryDetails,
+        value,
+      );
+
+  _is.ColumnValue<String, String> deliveryReference(String? value) =>
+      _is.ColumnValue(
+        table.deliveryReference,
+        value,
+      );
+
+  _is.ColumnValue<double, double> deliveryLatitude(double? value) =>
+      _is.ColumnValue(
+        table.deliveryLatitude,
+        value,
+      );
+
+  _is.ColumnValue<double, double> deliveryLongitude(double? value) =>
+      _is.ColumnValue(
+        table.deliveryLongitude,
         value,
       );
 
@@ -562,6 +671,26 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
       'deliveryAddress',
       this,
     );
+    deliveryAddressLabel = _is.ColumnString(
+      'deliveryAddressLabel',
+      this,
+    );
+    deliveryDetails = _is.ColumnString(
+      'deliveryDetails',
+      this,
+    );
+    deliveryReference = _is.ColumnString(
+      'deliveryReference',
+      this,
+    );
+    deliveryLatitude = _is.ColumnDouble(
+      'deliveryLatitude',
+      this,
+    );
+    deliveryLongitude = _is.ColumnDouble(
+      'deliveryLongitude',
+      this,
+    );
     pickupCode = _is.ColumnString(
       'pickupCode',
       this,
@@ -631,6 +760,20 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
 
   /// Solo a domicilio: el servidor la exige ahí; en recojo va null.
   late final _is.ColumnString deliveryAddress;
+
+  /// La copia de la dirección guardada que eligió el cliente (editarla o
+  /// borrarla después no cambia el pedido): su nombre ("Casa"), el detalle,
+  /// la referencia y la ubicación. Null en los pedidos de antes y en los de
+  /// una app que manda la dirección en texto.
+  late final _is.ColumnString deliveryAddressLabel;
+
+  late final _is.ColumnString deliveryDetails;
+
+  late final _is.ColumnString deliveryReference;
+
+  late final _is.ColumnDouble deliveryLatitude;
+
+  late final _is.ColumnDouble deliveryLongitude;
 
   /// Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   /// Lo genera el servidor; único en toda la tabla.
@@ -726,6 +869,11 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     subtotalCents,
     discountCents,
     deliveryAddress,
+    deliveryAddressLabel,
+    deliveryDetails,
+    deliveryReference,
+    deliveryLatitude,
+    deliveryLongitude,
     pickupCode,
     readyForPickupAt,
     deliveryCode,

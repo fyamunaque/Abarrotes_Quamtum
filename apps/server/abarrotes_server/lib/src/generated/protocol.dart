@@ -49,6 +49,8 @@ import 'staff/role.dart' as _idva2d1t;
 import 'staff/staff_member.dart' as _ihm1xmqc;
 import 'store/store_settings.dart' as _ii46ae28;
 import 'supplies/supply.dart' as _iae274dd;
+import 'users/address_kind.dart' as _ic39mlk0;
+import 'users/customer_address.dart' as _i0mol2w5;
 import 'users/device_token.dart' as _ir35tcw0;
 import 'users/user.dart' as _ih6cb19o;
 import 'vip/vip_customer.dart' as _i4hmll1q;
@@ -88,6 +90,8 @@ export 'staff/role.dart';
 export 'staff/staff_member.dart';
 export 'store/store_settings.dart';
 export 'supplies/supply.dart';
+export 'users/address_kind.dart';
+export 'users/customer_address.dart';
 export 'users/device_token.dart';
 export 'users/user.dart';
 export 'vip/vip_customer.dart';
@@ -219,6 +223,118 @@ class Protocol extends _is.DatabaseSerializationManager {
           ],
           type: 'btree',
           isUnique: true,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'customer_addresses',
+      dartName: 'CustomerAddress',
+      schema: 'public',
+      module: 'abarrotes',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random_v7',
+        ),
+        _isp.ColumnDefinition(
+          name: 'userId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'kind',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:AddressKind',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'line',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'details',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'reference',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'latitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'longitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'isDefault',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updatedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'customer_addresses_fk_0',
+          columns: ['userId'],
+          referenceTable: 'users',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.restrict,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'customer_addresses_user_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
           isPrimary: false,
         ),
       ],
@@ -655,6 +771,36 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnType: _isp.ColumnType.text,
           isNullable: true,
           dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryAddressLabel',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryDetails',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryReference',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryLatitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryLongitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
         ),
         _isp.ColumnDefinition(
           name: 'pickupCode',
@@ -2405,6 +2551,18 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'String?',
         ),
         _isp.ColumnDefinition(
+          name: 'latitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'longitude',
+          columnType: _isp.ColumnType.doublePrecision,
+          isNullable: true,
+          dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
           name: 'updatedAt',
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: false,
@@ -2825,6 +2983,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _iae274dd.Supply) {
       return _iae274dd.Supply.fromJson(data) as T;
     }
+    if (t == _ic39mlk0.AddressKind) {
+      return _ic39mlk0.AddressKind.fromJson(data) as T;
+    }
+    if (t == _i0mol2w5.CustomerAddress) {
+      return _i0mol2w5.CustomerAddress.fromJson(data) as T;
+    }
     if (t == _ir35tcw0.DeviceToken) {
       return _ir35tcw0.DeviceToken.fromJson(data) as T;
     }
@@ -2969,6 +3133,13 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_iae274dd.Supply?>()) {
       return (data != null ? _iae274dd.Supply.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ic39mlk0.AddressKind?>()) {
+      return (data != null ? _ic39mlk0.AddressKind.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_i0mol2w5.CustomerAddress?>()) {
+      return (data != null ? _i0mol2w5.CustomerAddress.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_ir35tcw0.DeviceToken?>()) {
       return (data != null ? _ir35tcw0.DeviceToken.fromJson(data) : null) as T;
@@ -3209,6 +3380,8 @@ class Protocol extends _is.DatabaseSerializationManager {
       _ihm1xmqc.StaffMember => 'StaffMember',
       _ii46ae28.StoreSettings => 'StoreSettings',
       _iae274dd.Supply => 'Supply',
+      _ic39mlk0.AddressKind => 'AddressKind',
+      _i0mol2w5.CustomerAddress => 'CustomerAddress',
       _ir35tcw0.DeviceToken => 'DeviceToken',
       _ih6cb19o.User => 'User',
       _i4hmll1q.VipCustomer => 'VipCustomer',
@@ -3298,6 +3471,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'StoreSettings';
       case _iae274dd.Supply():
         return 'Supply';
+      case _ic39mlk0.AddressKind():
+        return 'AddressKind';
+      case _i0mol2w5.CustomerAddress():
+        return 'CustomerAddress';
       case _ir35tcw0.DeviceToken():
         return 'DeviceToken';
       case _ih6cb19o.User():
@@ -3426,6 +3603,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (dataClassName == 'Supply') {
       return deserialize<_iae274dd.Supply>(data['data']);
     }
+    if (dataClassName == 'AddressKind') {
+      return deserialize<_ic39mlk0.AddressKind>(data['data']);
+    }
+    if (dataClassName == 'CustomerAddress') {
+      return deserialize<_i0mol2w5.CustomerAddress>(data['data']);
+    }
     if (dataClassName == 'DeviceToken') {
       return deserialize<_ir35tcw0.DeviceToken>(data['data']);
     }
@@ -3495,6 +3678,8 @@ class Protocol extends _is.DatabaseSerializationManager {
         return _ii46ae28.StoreSettings.t;
       case _iae274dd.Supply:
         return _iae274dd.Supply.t;
+      case _i0mol2w5.CustomerAddress:
+        return _i0mol2w5.CustomerAddress.t;
       case _ir35tcw0.DeviceToken:
         return _ir35tcw0.DeviceToken.t;
       case _ih6cb19o.User:

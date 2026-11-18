@@ -29,6 +29,8 @@ abstract class StoreSettings
     this.phone,
     this.openingHours,
     this.pickupInstructions,
+    this.latitude,
+    this.longitude,
     DateTime? updatedAt,
     this.updatedByUserId,
     this.updatedBy,
@@ -44,6 +46,8 @@ abstract class StoreSettings
     String? phone,
     String? openingHours,
     String? pickupInstructions,
+    double? latitude,
+    double? longitude,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -63,6 +67,8 @@ abstract class StoreSettings
       phone: jsonSerialization['phone'] as String?,
       openingHours: jsonSerialization['openingHours'] as String?,
       pickupInstructions: jsonSerialization['pickupInstructions'] as String?,
+      latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
+      longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
       updatedAt: jsonSerialization['updatedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['updatedAt']),
@@ -103,6 +109,12 @@ abstract class StoreSettings
   /// Qué hacer al llegar a recoger un pedido.
   String? pickupInstructions;
 
+  /// La ubicación de la tienda: el origen de "Ver en Maps" y de las
+  /// distancias del delivery. Las dos juntas o ninguna.
+  double? latitude;
+
+  double? longitude;
+
   DateTime updatedAt;
 
   /// Quién lo editó por última vez.
@@ -125,6 +137,8 @@ abstract class StoreSettings
     String? phone,
     String? openingHours,
     String? pickupInstructions,
+    double? latitude,
+    double? longitude,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -141,6 +155,8 @@ abstract class StoreSettings
       if (phone != null) 'phone': phone,
       if (openingHours != null) 'openingHours': openingHours,
       if (pickupInstructions != null) 'pickupInstructions': pickupInstructions,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJson(),
@@ -159,6 +175,8 @@ abstract class StoreSettings
       if (phone != null) 'phone': phone,
       if (openingHours != null) 'openingHours': openingHours,
       if (pickupInstructions != null) 'pickupInstructions': pickupInstructions,
+      if (latitude != null) 'latitude': latitude,
+      if (longitude != null) 'longitude': longitude,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJsonForProtocol(),
@@ -205,6 +223,8 @@ class _StoreSettingsImpl extends StoreSettings {
     String? phone,
     String? openingHours,
     String? pickupInstructions,
+    double? latitude,
+    double? longitude,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -217,6 +237,8 @@ class _StoreSettingsImpl extends StoreSettings {
          phone: phone,
          openingHours: openingHours,
          pickupInstructions: pickupInstructions,
+         latitude: latitude,
+         longitude: longitude,
          updatedAt: updatedAt,
          updatedByUserId: updatedByUserId,
          updatedBy: updatedBy,
@@ -235,6 +257,8 @@ class _StoreSettingsImpl extends StoreSettings {
     Object? phone = _Undefined,
     Object? openingHours = _Undefined,
     Object? pickupInstructions = _Undefined,
+    Object? latitude = _Undefined,
+    Object? longitude = _Undefined,
     DateTime? updatedAt,
     Object? updatedByUserId = _Undefined,
     Object? updatedBy = _Undefined,
@@ -250,6 +274,8 @@ class _StoreSettingsImpl extends StoreSettings {
       pickupInstructions: pickupInstructions is String?
           ? pickupInstructions
           : this.pickupInstructions,
+      latitude: latitude is double? ? latitude : this.latitude,
+      longitude: longitude is double? ? longitude : this.longitude,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedByUserId: updatedByUserId is _is.UuidValue?
           ? updatedByUserId
@@ -301,6 +327,16 @@ class StoreSettingsUpdateTable extends _is.UpdateTable<StoreSettingsTable> {
         value,
       );
 
+  _is.ColumnValue<double, double> latitude(double? value) => _is.ColumnValue(
+    table.latitude,
+    value,
+  );
+
+  _is.ColumnValue<double, double> longitude(double? value) => _is.ColumnValue(
+    table.longitude,
+    value,
+  );
+
   _is.ColumnValue<DateTime, DateTime> updatedAt(DateTime value) =>
       _is.ColumnValue(
         table.updatedAt,
@@ -348,6 +384,14 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
       'pickupInstructions',
       this,
     );
+    latitude = _is.ColumnDouble(
+      'latitude',
+      this,
+    );
+    longitude = _is.ColumnDouble(
+      'longitude',
+      this,
+    );
     updatedAt = _is.ColumnDateTime(
       'updatedAt',
       this,
@@ -377,6 +421,12 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
 
   /// Qué hacer al llegar a recoger un pedido.
   late final _is.ColumnString pickupInstructions;
+
+  /// La ubicación de la tienda: el origen de "Ver en Maps" y de las
+  /// distancias del delivery. Las dos juntas o ninguna.
+  late final _is.ColumnDouble latitude;
+
+  late final _is.ColumnDouble longitude;
 
   late final _is.ColumnDateTime updatedAt;
 
@@ -408,6 +458,8 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
     phone,
     openingHours,
     pickupInstructions,
+    latitude,
+    longitude,
     updatedAt,
     updatedByUserId,
   ];

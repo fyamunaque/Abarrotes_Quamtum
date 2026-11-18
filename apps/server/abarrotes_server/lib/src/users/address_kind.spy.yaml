@@ -1,0 +1,10 @@
+### Qué es una dirección guardada: su ícono y su nombre ("Casa", "Trabajo" o
+### el que el cliente le pone a una Otra).
+enum: AddressKind
+serialized: byName
+default: home
+values:
+  - home
+  - work
+  ### Con un nombre propio (`CustomerAddress.name`).
+  - other
