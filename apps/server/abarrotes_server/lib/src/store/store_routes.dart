@@ -32,6 +32,8 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
             'phone',
             'openingHours',
             'pickupInstructions',
+            'latitude',
+            'longitude',
           },
         );
         final name = body.text('name', maxLength: 100, required: false);
@@ -52,6 +54,23 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
           maxLength: 500,
           nullable: true,
         );
+        // La ubicación de la tienda: las dos juntas; null las quita.
+        final latitude = body.decimal(
+          'latitude',
+          min: -90,
+          max: 90,
+          nullable: true,
+        );
+        final longitude = body.decimal(
+          'longitude',
+          min: -180,
+          max: 180,
+          nullable: true,
+        );
+        if (body.has('latitude') != body.has('longitude') ||
+            (latitude == null) != (longitude == null)) {
+          body.reject('latitude y longitude van juntas');
+        }
         body.check();
 
         final saved = await store.update(session, (current) {
@@ -62,6 +81,12 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
           if (body.has('phone')) settings = settings.copyWith(phone: phone);
           if (body.has('openingHours')) {
             settings = settings.copyWith(openingHours: openingHours);
+          }
+          if (body.has('latitude')) {
+            settings = settings.copyWith(
+              latitude: latitude,
+              longitude: longitude,
+            );
           }
           if (body.has('pickupInstructions')) {
             settings = settings.copyWith(
@@ -85,6 +110,8 @@ Map<String, Object?> storeSettingsJson(StoreSettings settings) => {
   'phone': settings.phone,
   'openingHours': settings.openingHours,
   'pickupInstructions': settings.pickupInstructions,
+  'latitude': settings.latitude,
+  'longitude': settings.longitude,
   'updatedAt': settings.id == null
       ? null
       : settings.updatedAt.toUtc().toIso8601String(),
