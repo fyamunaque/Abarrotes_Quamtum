@@ -224,6 +224,23 @@ void main() {
       ]);
     });
   });
+
+  test('decimal: un número en su rango', () {
+    final body = InputReader.body(
+      {'lat': -12.0853, 'entero': 5, 'lejos': 200, 'texto': 'x'},
+      allowed: {'lat', 'entero', 'lejos', 'texto', 'falta'},
+    );
+
+    expect(body.decimal('lat', min: -90, max: 90), -12.0853);
+    expect(body.decimal('entero', min: 0, max: 10), 5.0);
+    body.decimal('lejos', min: -180, max: 180);
+    body.decimal('texto', min: 0, max: 1);
+    expect(body.decimal('falta', min: 0, max: 1, nullable: true), isNull);
+    expect(errorsOf(body.check), [
+      'lejos debe estar entre -180 y 180',
+      'texto debe ser un número',
+    ]);
+  });
 }
 
 enum _Status { uno, dos, tres }
