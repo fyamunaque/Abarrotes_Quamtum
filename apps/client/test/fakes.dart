@@ -243,6 +243,10 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
       fulfillmentType: order.order.fulfillmentType,
       totalCents: order.order.totalCents,
       deliveryAddress: order.order.deliveryAddress,
+      deliveryAddressLabel: order.order.deliveryAddressLabel,
+      deliveryDetails: order.order.deliveryDetails,
+      deliveryReference: order.order.deliveryReference,
+      deliveryLocation: order.order.deliveryLocation,
       pickupCode: order.order.pickupCode,
       hasDeliveryCode: order.order.hasDeliveryCode,
       deliveredWithoutCodeReason:
@@ -1129,8 +1133,14 @@ class FakeOrderRepository implements OrderRepository {
   /// Las líneas de cada pedido, como llegaron.
   final placed = <List<OrderLineRequest>>[];
 
-  /// El tipo de entrega y la dirección de cada pedido, como llegaron.
+  /// El tipo de entrega y la dirección guardada (`addressId`) de cada
+  /// pedido, como llegaron.
   final deliveries = <(FulfillmentType, String?)>[];
+
+  /// Las direcciones guardadas del cliente: como el servidor, el pedido a
+  /// domicilio copia la de `addressId` (sin ella, la principal) y sin
+  /// ninguna responde 400.
+  FakeAddressRepository? addressBook;
 
   /// Los filtros con que se pidió cada página de "Mis pedidos".
   final filters = <MyOrdersFilter>[];
@@ -1236,7 +1246,7 @@ class FakeOrderRepository implements OrderRepository {
   Future<Order> place(
     String idToken, {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
-    String? deliveryAddress,
+    String? addressId,
     required List<OrderLineRequest> lines,
     String? voucherId,
   }) async {
@@ -1244,8 +1254,22 @@ class FakeOrderRepository implements OrderRepository {
     if (failure case final failure?) throw failure;
     placed.add(lines);
     placedVoucherIds.add(voucherId);
-    deliveries.add((fulfillmentType, deliveryAddress));
+    deliveries.add((fulfillmentType, addressId));
     final pickup = fulfillmentType == FulfillmentType.pickup;
+    final saved = addressBook?.saved ?? const <CustomerAddress>[];
+    final address = pickup
+        ? null
+        : addressId == null
+        ? saved.where((a) => a.isDefault).firstOrNull ??
+              (throw const ApiFailure(
+                'Agrega una dirección de entrega',
+                status: 400,
+              ))
+        : saved.where((a) => a.id == addressId).firstOrNull ??
+              (throw const ApiFailure(
+                'Esa dirección ya no existe',
+                status: 400,
+              ));
     final changes = <PriceChange>[];
     final orderLines = [
       for (final line in lines)
@@ -1295,7 +1319,17 @@ class FakeOrderRepository implements OrderRepository {
       pickupCode: pickup ? 'K7M2XQ' : null,
       deliveryCode: pickup ? null : 'P4R9TW',
       totalCents: orderLines.fold(0, (sum, line) => sum + line.lineTotalCents),
-      deliveryAddress: pickup ? null : deliveryAddress,
+      deliveryAddress: address?.line,
+      deliveryAddressLabel: address?.label,
+      deliveryDetails: address?.details,
+      deliveryReference: address?.reference,
+      deliveryLocation: switch (address) {
+        CustomerAddress(:final latitude?, :final longitude?) => (
+          latitude: latitude,
+          longitude: longitude,
+        ),
+        _ => null,
+      },
       createdAt: DateTime.utc(2026, 10, 4, 15, 30),
       lines: orderLines,
       priceChanges: changes,
@@ -1357,6 +1391,10 @@ class FakeOrderRepository implements OrderRepository {
       fulfillmentType: order.fulfillmentType,
       totalCents: order.totalCents,
       deliveryAddress: order.deliveryAddress,
+      deliveryAddressLabel: order.deliveryAddressLabel,
+      deliveryDetails: order.deliveryDetails,
+      deliveryReference: order.deliveryReference,
+      deliveryLocation: order.deliveryLocation,
       pickupCode: order.pickupCode,
       deliveryCode: order.deliveryCode,
       createdAt: order.createdAt,

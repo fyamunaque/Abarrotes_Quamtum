@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../common/api_client.dart';
 import '../orders/fulfillment.dart';
 import '../orders/order.dart';
 import '../session/session_provider.dart';
@@ -24,6 +25,13 @@ class Checkout {
   final Object? error;
 }
 
+/// A domicilio sin ninguna dirección guardada: lo mismo que respondería el
+/// servidor (400), sin llamarlo.
+const missingDeliveryAddress = ApiFailure(
+  'Agrega una dirección de entrega',
+  status: 400,
+);
+
 /// El checkout del carrito. Lo comparten el formulario y la barra fija del
 /// teléfono, así los dos muestran lo mismo. Al salir del carrito se olvida.
 final checkoutProvider =
@@ -42,10 +50,18 @@ class CheckoutNotifier extends Notifier<Checkout> {
     state = Checkout(fulfillmentType: type);
   }
 
+  /// Muestra [error] sin hacer el pedido (p. ej. a domicilio sin dirección:
+  /// [missingDeliveryAddress]).
+  void fail(Object error) {
+    if (state.busy) return;
+    state = Checkout(fulfillmentType: state.fulfillmentType, error: error);
+  }
+
   /// Hace el pedido ([CartNotifier.placeOrder]) con el tipo elegido; a
-  /// domicilio, a [deliveryAddress]. Devuelve el pedido, o null si ya se
-  /// estaba enviando o si falló (el error queda en [Checkout.error]).
-  Future<Order?> confirm({String? deliveryAddress}) async {
+  /// domicilio, a la dirección guardada [addressId]. Devuelve el pedido, o
+  /// null si ya se estaba enviando o si falló (el error queda en
+  /// [Checkout.error]).
+  Future<Order?> confirm({String? addressId}) async {
     if (state.busy) return null;
     final type = state.fulfillmentType;
     state = Checkout(fulfillmentType: type, busy: true);
@@ -67,9 +83,7 @@ class CheckoutNotifier extends Notifier<Checkout> {
           .read(cartProvider.notifier)
           .placeOrder(
             fulfillmentType: type,
-            deliveryAddress: type == FulfillmentType.delivery
-                ? deliveryAddress
-                : null,
+            addressId: type == FulfillmentType.delivery ? addressId : null,
             quote: quote,
             voucherId: voucherId,
           );

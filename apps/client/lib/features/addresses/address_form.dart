@@ -9,6 +9,39 @@ import '../../theme/palette.dart';
 import '../shared/error_message.dart';
 import 'address_tile.dart';
 
+/// El formulario de una dirección en un diálogo; devuelve la guardada, o
+/// null si se cerró sin guardar.
+Future<CustomerAddress?> showAddressForm(
+  BuildContext context, {
+  CustomerAddress? address,
+}) => showDialog<CustomerAddress>(
+  context: context,
+  builder: (context) => Dialog(
+    insetPadding: const EdgeInsets.all(16),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 520),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              address == null ? 'Agregar dirección' : 'Editar dirección',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            AddressForm(
+              address: address,
+              onSaved: (saved) => Navigator.of(context).pop(saved),
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
 /// Agregar o editar una dirección guardada: el tipo (Casa, Trabajo u Otra
 /// con su nombre), la dirección, el detalle, la referencia y "Usar mi
 /// ubicación actual". La guarda ella misma ([MyAddressesNotifier.save]) y

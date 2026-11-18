@@ -20,7 +20,7 @@ class HttpOrderRepository implements OrderRepository {
   Future<Order> place(
     String idToken, {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
-    String? deliveryAddress,
+    String? addressId,
     required List<OrderLineRequest> lines,
     String? voucherId,
   }) async {
@@ -28,9 +28,10 @@ class HttpOrderRepository implements OrderRepository {
       '/orders',
       {
         'fulfillmentType': fulfillmentType.name,
-        // Con recojo en tienda no va: el servidor la rechaza.
+        // La dirección guardada, solo a domicilio (sin ella, el servidor
+        // usa la principal).
         if (fulfillmentType == FulfillmentType.delivery)
-          'deliveryAddress': deliveryAddress,
+          'addressId': ?addressId,
         'items': [
           for (final line in lines)
             {

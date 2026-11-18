@@ -578,7 +578,7 @@ class _DeliveryDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final address = order.deliveryAddress ?? '—';
+    final address = order.deliverySummary ?? '—';
     if (order.status == OrderStatus.delivered ||
         order.status == OrderStatus.cancelled) {
       return Text(
@@ -601,6 +601,11 @@ class _DeliveryDetails extends StatelessWidget {
         ],
         Text('Entrega a domicilio', style: theme.textTheme.titleSmall),
         InfoLine(icon: Icons.place_outlined, text: address),
+        if (order.deliveryReference case final reference?)
+          InfoLine(
+            icon: Icons.signpost_outlined,
+            text: 'Referencia: $reference',
+          ),
       ],
     );
   }

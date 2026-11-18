@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../addresses/address_providers.dart';
 import '../../cart/cart.dart';
+import '../../cart/cart_address_provider.dart';
 import '../../cart/cart_provider.dart';
 import '../../cart/cart_quote_provider.dart';
 import '../../cart/checkout_provider.dart';
@@ -29,6 +31,7 @@ import '../shared/store_details.dart';
 import '../shared/verify_email_notice.dart';
 import '../shared/vip_tag.dart';
 import '../../theme/palette.dart';
+import 'address_picker.dart';
 import 'cart_ticket.dart';
 import 'voucher_picker.dart';
 
@@ -56,58 +59,43 @@ class CartScreen extends ConsumerStatefulWidget {
 }
 
 class _CartScreenState extends ConsumerState<CartScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _addressField = GlobalKey();
-  final _address = TextEditingController();
-  bool _prefilled = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _prefill(ref.read(sessionProvider));
-  }
-
-  /// Propone la dirección del perfil una vez, apenas se sabe la cuenta (al
-  /// abrir, o cuando la sesión termina de cargar).
-  void _prefill(Session session) {
-    if (_prefilled || session is! SignedIn) return;
-    _prefilled = true;
-    if (_address.text.isEmpty) _address.text = session.user.address ?? '';
-  }
-
-  @override
-  void dispose() {
-    _address.dispose();
-    super.dispose();
-  }
-
-  /// Valida y hace el pedido. Si falta la dirección, lleva la pantalla hasta
-  /// el campo, que muestra su error (desde la barra puede no estar a la
-  /// vista).
+  /// Hace el pedido; a domicilio, a la dirección que muestra el carrito. Sin
+  /// ninguna guardada, no lo manda: dice que falta y lleva la pantalla
+  /// hasta el formulario (desde la barra puede no estar a la vista). Si la
+  /// lista no terminó de cargar, el servidor usa la principal.
   Future<void> _confirm() async {
-    final form = _formKey.currentState;
-    if (form == null || ref.read(checkoutProvider).busy) return;
-    if (!form.validate()) {
-      if (_addressField.currentContext case final field?) {
-        await Scrollable.ensureVisible(
-          field,
-          alignment: 0.3,
-          duration: NeilsMotion.reduced(context)
-              ? Duration.zero
-              : NeilsMotion.scrollTo,
-        );
+    final checkout = ref.read(checkoutProvider);
+    if (checkout.busy) return;
+    final notifier = ref.read(checkoutProvider.notifier);
+    String? addressId;
+    if (checkout.fulfillmentType == FulfillmentType.delivery) {
+      final addresses = ref.read(myAddressesProvider).value;
+      if (addresses != null) {
+        final address = cartAddressOf(addresses, ref.read(cartAddressProvider));
+        if (address == null) {
+          notifier.fail(missingDeliveryAddress);
+          if (_addressField.currentContext case final field?) {
+            await Scrollable.ensureVisible(
+              field,
+              alignment: 0.3,
+              duration: NeilsMotion.reduced(context)
+                  ? Duration.zero
+                  : NeilsMotion.scrollTo,
+            );
+          }
+          return;
+        }
+        addressId = address.id;
       }
-      return;
     }
-    final order = await ref
-        .read(checkoutProvider.notifier)
-        .confirm(deliveryAddress: _address.text.trim());
+    final order = await notifier.confirm(addressId: addressId);
     if (order != null && mounted) context.go(Routes.myOrdersWithNew(order.id));
   }
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(sessionProvider, (_, session) => _prefill(session));
     final cart = ref.watch(cartProvider);
     final quoted = ref.watch(cartQuoteProvider);
     final quote = shownQuote(cart, quoted, ref.watch(sessionProvider));
@@ -169,8 +157,6 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           _PointsNote(points),
         const SizedBox(height: 24),
         _Checkout(
-          formKey: _formKey,
-          address: _address,
           addressField: _addressField,
           // Con la barra, el botón y el error van en ella.
           onConfirm: withBar ? null : _confirm,
@@ -381,23 +367,16 @@ class _QuoteNotice extends StatelessWidget {
 const _segmentIconsMinWidth = 440.0;
 
 /// Cómo llega el pedido (a domicilio o para recoger en la tienda) y
-/// "Confirmar pedido". A domicilio pide la dirección; con recojo muestra
-/// dónde y cuándo recogerlo. Sin cuenta, lleva a ingresar y vuelve aquí.
+/// "Confirmar pedido". A domicilio, la dirección guardada
+/// ([CartAddressPicker]); con recojo, dónde y cuándo recogerlo. Sin cuenta,
+/// lleva a ingresar y vuelve aquí.
 ///
 /// Sin [onConfirm] (en el teléfono), sin el botón ni el error: van en la
 /// barra fija ([_CheckoutBar]).
 class _Checkout extends ConsumerWidget {
-  const _Checkout({
-    required this.formKey,
-    required this.address,
-    required this.addressField,
-    required this.onConfirm,
-  });
+  const _Checkout({required this.addressField, required this.onConfirm});
 
-  final GlobalKey<FormState> formKey;
-  final TextEditingController address;
-
-  /// El campo de la dirección, para llevar la pantalla hasta él.
+  /// La dirección de entrega, para llevar la pantalla hasta ella.
   final GlobalKey addressField;
 
   final VoidCallback? onConfirm;
@@ -415,80 +394,65 @@ class _Checkout extends ConsumerWidget {
         onPressed: () => _signInForCart(context),
         child: const Text('Ingresar para confirmar'),
       ),
-      SignedIn(:final user) => Form(
-        key: formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_missingToOrder(user) case final missing?) ...[
-              _MissingToOrder(user, missing),
-              const SizedBox(height: 16),
-            ],
-            Semantics(
-              header: true,
-              child: Text(
-                '¿Cómo quieres recibirlo?',
-                style: theme.textTheme.titleMedium,
-              ),
-            ),
-            const SizedBox(height: 8),
-            // En un teléfono, sin íconos: así cada opción entra en una línea.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final icons = constraints.maxWidth >= _segmentIconsMinWidth;
-                return SegmentedButton<FulfillmentType>(
-                  segments: [
-                    ButtonSegment(
-                      value: FulfillmentType.delivery,
-                      label: const Text('Entrega a domicilio'),
-                      icon: icons
-                          ? const Icon(Icons.local_shipping_outlined)
-                          : null,
-                    ),
-                    ButtonSegment(
-                      value: FulfillmentType.pickup,
-                      label: const Text('Recoger en tienda'),
-                      icon: icons
-                          ? const Icon(Icons.storefront_outlined)
-                          : null,
-                    ),
-                  ],
-                  selected: {checkout.fulfillmentType},
-                  showSelectedIcon: false,
-                  onSelectionChanged: checkout.busy
-                      ? null
-                      : (selected) => notifier.choose(selected.single),
-                );
-              },
-            ),
+      SignedIn(:final user) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_missingToOrder(user) case final missing?) ...[
+            _MissingToOrder(user, missing),
             const SizedBox(height: 16),
-            if (checkout.fulfillmentType == FulfillmentType.delivery)
-              TextFormField(
-                key: addressField,
-                controller: address,
-                decoration: const InputDecoration(
-                  labelText: 'Dirección de entrega',
-                  helperText: 'Calle, número y distrito',
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                autofillHints: const [AutofillHints.fullStreetAddress],
-                validator: validateDeliveryAddress,
-              )
-            else
-              const _PickupSummary(),
-            if (onConfirm != null) ...[
-              if (checkout.error case final error?) ...[
-                const SizedBox(height: 16),
-                _CheckoutError(error),
-              ],
-              const SizedBox(height: 16),
-              _ConfirmButton(
-                busy: checkout.busy,
-                onPressed: _missingToOrder(user) == null ? onConfirm : null,
-              ),
-            ],
           ],
-        ),
+          Semantics(
+            header: true,
+            child: Text(
+              '¿Cómo quieres recibirlo?',
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+          // En un teléfono, sin íconos: así cada opción entra en una línea.
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final icons = constraints.maxWidth >= _segmentIconsMinWidth;
+              return SegmentedButton<FulfillmentType>(
+                segments: [
+                  ButtonSegment(
+                    value: FulfillmentType.delivery,
+                    label: const Text('Entrega a domicilio'),
+                    icon: icons
+                        ? const Icon(Icons.local_shipping_outlined)
+                        : null,
+                  ),
+                  ButtonSegment(
+                    value: FulfillmentType.pickup,
+                    label: const Text('Recoger en tienda'),
+                    icon: icons ? const Icon(Icons.storefront_outlined) : null,
+                  ),
+                ],
+                selected: {checkout.fulfillmentType},
+                showSelectedIcon: false,
+                onSelectionChanged: checkout.busy
+                    ? null
+                    : (selected) => notifier.choose(selected.single),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          if (checkout.fulfillmentType == FulfillmentType.delivery)
+            CartAddressPicker(key: addressField, enabled: !checkout.busy)
+          else
+            const _PickupSummary(),
+          if (onConfirm != null) ...[
+            if (checkout.error case final error?) ...[
+              const SizedBox(height: 16),
+              _CheckoutError(error),
+            ],
+            const SizedBox(height: 16),
+            _ConfirmButton(
+              busy: checkout.busy,
+              onPressed: _missingToOrder(user) == null ? onConfirm : null,
+            ),
+          ],
+        ],
       ),
     };
   }
@@ -719,14 +683,6 @@ class _PickupSummary extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// El servidor guarda hasta 255 caracteres.
-String? validateDeliveryAddress(String? value) {
-  final address = value?.trim() ?? '';
-  if (address.isEmpty) return 'Escribe a dónde llevamos el pedido.';
-  if (address.length > 255) return 'Usa hasta 255 caracteres.';
-  return null;
 }
 
 class _EmptyCart extends StatelessWidget {

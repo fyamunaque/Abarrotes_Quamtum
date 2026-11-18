@@ -28,6 +28,9 @@ void main() {
     'status': 'outForDelivery',
     'total': '12.3',
     'deliveryAddress': 'Av. Arequipa 123',
+    'deliveryAddressLabel': 'Casa',
+    'deliveryDetails': 'Dpto 402',
+    'deliveryReference': 'Frente al parque',
     'createdAt': '2026-10-04T15:30:00.000Z',
     'updatedAt': '2026-10-04T16:00:00.000Z',
     'customerId': 'u-1',
@@ -56,6 +59,12 @@ void main() {
     expect(order.status, OrderStatus.outForDelivery);
     expect(order.totalCents, 1230);
     expect(order.deliveryAddress, 'Av. Arequipa 123');
+    expect(order.deliveryAddressLabel, 'Casa');
+    expect(order.deliveryDetails, 'Dpto 402');
+    expect(order.deliveryReference, 'Frente al parque');
+    expect(order.deliverySummary, 'Casa · Av. Arequipa 123, Dpto 402');
+    // La ubicación solo la manda el panel.
+    expect(order.deliveryLocation, isNull);
     expect(order.createdAt, DateTime.utc(2026, 10, 4, 15, 30));
     expect(
       [
@@ -76,7 +85,7 @@ void main() {
           return json(201, order);
         }).place(
           'el-token',
-          deliveryAddress: 'Av. Arequipa 123',
+          addressId: 'a-casa',
           lines: [
             (
               productId: 'p-arroz',
@@ -98,7 +107,8 @@ void main() {
     expect(sent.headers['authorization'], 'Bearer el-token');
     expect(jsonDecode(sent.body), {
       'fulfillmentType': 'delivery',
-      'deliveryAddress': 'Av. Arequipa 123',
+      // La dirección guardada, no el texto.
+      'addressId': 'a-casa',
       'items': [
         {
           'productId': 'p-arroz',
@@ -114,6 +124,18 @@ void main() {
     expect(placed.priceChanges, isEmpty);
   });
 
+  test('la ubicación de la entrega, como la manda el panel', () {
+    final withLocation = Order.fromJson({
+      ...order,
+      'deliveryLocation': {'latitude': -12.0853, 'longitude': -77},
+    });
+
+    expect(withLocation.deliveryLocation, (
+      latitude: -12.0853,
+      longitude: -77.0,
+    ));
+  });
+
   test('para recoger en tienda: sin dirección', () async {
     late http.Request sent;
     await repository((request) async {
@@ -127,7 +149,7 @@ void main() {
     }).place(
       't',
       fulfillmentType: FulfillmentType.pickup,
-      deliveryAddress: 'no se manda',
+      addressId: 'no se manda',
       lines: [
         (
           productId: 'p-arroz',
@@ -152,7 +174,7 @@ void main() {
         ...order,
         'notices': ['Solo quedaba 1 de Sal 1 kg para regalo'],
       }),
-    ).place('t', deliveryAddress: 'x', lines: const []);
+    ).place('t', addressId: 'x', lines: const []);
 
     expect(placed.notices, ['Solo quedaba 1 de Sal 1 kg para regalo']);
     // Sin el campo (Mis pedidos, un servidor anterior), ninguno.
@@ -172,7 +194,7 @@ void main() {
           },
         ],
       }),
-    ).place('t', deliveryAddress: 'x', lines: const []);
+    ).place('t', addressId: 'x', lines: const []);
 
     final change = placed.priceChanges.single;
     expect(change.name, 'Arroz');
@@ -192,7 +214,7 @@ void main() {
           },
         ],
       }),
-    ).place('t', deliveryAddress: 'x', lines: const []);
+    ).place('t', addressId: 'x', lines: const []);
 
     final change = placed.priceChanges.single;
     expect((change.shownLineTotalCents, change.lineTotalCents), (2490, 4980));
@@ -267,7 +289,7 @@ void main() {
           'statusCode': 409,
           'message': 'Stock insuficiente: Aceite tiene 1 unidad',
         }),
-      ).place('t', deliveryAddress: 'x', lines: const []),
+      ).place('t', addressId: 'x', lines: const []),
       throwsA(
         isA<ApiFailure>()
             .having((f) => f.status, 'status', 409)
@@ -330,7 +352,7 @@ void main() {
   test('un estado que la app no conoce: "algo inesperado"', () {
     expect(
       repository((_) async => json(201, {...order, 'status': 'lost'}))
-          .place('t', deliveryAddress: 'x', lines: const []),
+          .place('t', addressId: 'x', lines: const []),
       throwsA(
         isA<ApiFailure>().having(
           (f) => f.message,

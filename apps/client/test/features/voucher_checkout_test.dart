@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neils/addresses/address.dart';
+import 'package:neils/addresses/address_providers.dart';
 import 'package:neils/app.dart';
 import 'package:neils/appearance/appearance.dart';
 import 'package:neils/appearance/appearance_providers.dart';
@@ -73,7 +75,18 @@ void main() {
     final auth = FakeAuthRepository()
       ..addAccount('ana@tienda.pe', 'secreta', signedIn: true);
     final catalog = FakeCatalogRepository(productList: const [rice, mayo]);
-    orders = FakeOrderRepository(catalog)..voucherOffers = offers;
+    // La dirección principal: el carrito la elige sola.
+    final addresses = FakeAddressRepository([
+      const CustomerAddress(
+        id: 'dir-casa',
+        kind: AddressKind.home,
+        line: 'Av. Arequipa 123, Lince',
+        isDefault: true,
+      ),
+    ]);
+    orders = FakeOrderRepository(catalog)
+      ..voucherOffers = offers
+      ..addressBook = addresses;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -82,6 +95,7 @@ void main() {
           ),
           authRepositoryProvider.overrideWithValue(auth),
           userRepositoryProvider.overrideWithValue(FakeUserRepository(auth)),
+          addressRepositoryProvider.overrideWithValue(addresses),
           rewardsRepositoryProvider.overrideWithValue(FakeRewardsRepository()),
           catalogRepositoryProvider.overrideWithValue(catalog),
           orderRepositoryProvider.overrideWithValue(orders),
@@ -159,10 +173,6 @@ void main() {
     await pumpCart(tester, rices: 3, offers: [tenOff]);
     await choose(tester, 'S/ 10 menos');
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Dirección de entrega'),
-      'Av. Arequipa 123, Lince',
-    );
     await tester.ensureVisible(find.text('Confirmar pedido'));
     await tester.tap(find.text('Confirmar pedido'));
     await tester.pumpAndSettle();
@@ -173,10 +183,6 @@ void main() {
   testWidgets('sin elegir un vale, el pedido no lo manda', (tester) async {
     await pumpCart(tester, rices: 3, offers: [tenOff]);
 
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Dirección de entrega'),
-      'Av. Arequipa 123, Lince',
-    );
     await tester.ensureVisible(find.text('Confirmar pedido'));
     await tester.tap(find.text('Confirmar pedido'));
     await tester.pumpAndSettle();

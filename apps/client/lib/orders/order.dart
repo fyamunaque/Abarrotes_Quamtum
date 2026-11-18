@@ -16,6 +16,10 @@ class Order {
     this.number,
     this.fulfillmentType = FulfillmentType.delivery,
     this.deliveryAddress,
+    this.deliveryAddressLabel,
+    this.deliveryDetails,
+    this.deliveryReference,
+    this.deliveryLocation,
     this.pickupCode,
     this.deliveryCode,
     this.hasDeliveryCode = false,
@@ -63,6 +67,16 @@ class Order {
           _ => 0,
         },
         deliveryAddress: json['deliveryAddress'] as String?,
+        deliveryAddressLabel: json['deliveryAddressLabel'] as String?,
+        deliveryDetails: json['deliveryDetails'] as String?,
+        deliveryReference: json['deliveryReference'] as String?,
+        // Solo en el panel (`adminOrderJson`), si el cliente guardó su
+        // ubicación.
+        deliveryLocation: switch (json['deliveryLocation']) {
+          {'latitude': final num latitude, 'longitude': final num longitude} =>
+            (latitude: latitude.toDouble(), longitude: longitude.toDouble()),
+          _ => null,
+        },
         pickupCode: json['pickupCode'] as String?,
         deliveryCode: json['deliveryCode'] as String?,
         hasDeliveryCode:
@@ -134,6 +148,28 @@ class Order {
 
   /// Solo a domicilio.
   final String? deliveryAddress;
+
+  /// La copia de la dirección guardada con que se pidió: su nombre ("Casa",
+  /// "Trabajo" o el de una "Otra"), el departamento o piso y la referencia.
+  /// Null en los pedidos de antes, con la dirección en texto.
+  final String? deliveryAddressLabel;
+  final String? deliveryDetails;
+  final String? deliveryReference;
+
+  /// Dónde queda, si el cliente guardó la ubicación. Solo la ve el panel.
+  final ({double latitude, double longitude})? deliveryLocation;
+
+  /// "Casa · Av. Arequipa 1234, Lince, Dpto 402": el nombre, la dirección y
+  /// el detalle, lo que haya. Null si no es a domicilio.
+  String? get deliverySummary {
+    final address = deliveryAddress;
+    if (address == null) return null;
+    final line = [address, ?deliveryDetails].join(', ');
+    return switch (deliveryAddressLabel) {
+      final label? => '$label · $line',
+      null => line,
+    };
+  }
 
   /// Solo en recojo: el código que el cliente muestra en caja. Lo reciben el
   /// dueño del pedido y el personal que ve los pedidos.

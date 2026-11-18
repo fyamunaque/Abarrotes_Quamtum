@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:neils/addresses/address.dart';
+import 'package:neils/addresses/address_providers.dart';
 import 'package:neils/app.dart';
 import 'package:neils/auth/auth_providers.dart';
 import 'package:neils/cart/cart_provider.dart';
@@ -34,6 +36,7 @@ void main() {
   late FakeAuthRepository auth;
   late FakeCatalogRepository catalog;
   late FakeOrderRepository orders;
+  late FakeAddressRepository addressBook;
   late FakeStoreRepository store;
   late FakeMyPromoCodesRepository codes;
   late ProviderContainer container;
@@ -42,7 +45,16 @@ void main() {
     auth = FakeAuthRepository()
       ..addAccount('ana@tienda.pe', 'secreta', name: 'Ana Quispe');
     catalog = FakeCatalogRepository();
-    orders = FakeOrderRepository(catalog);
+    // La dirección principal de Ana: el carrito la elige sola.
+    addressBook = FakeAddressRepository([
+      const CustomerAddress(
+        id: 'dir-casa',
+        kind: AddressKind.home,
+        line: 'Av. Arequipa 123, Lince',
+        isDefault: true,
+      ),
+    ]);
+    orders = FakeOrderRepository(catalog)..addressBook = addressBook;
     store = FakeStoreRepository();
     codes = FakeMyPromoCodesRepository(available: {'VERANO-10': summerCode});
   });
@@ -50,7 +62,6 @@ void main() {
   Future<GoRouter> pumpApp(
     WidgetTester tester,
     String at, {
-    Map<String, String> addresses = const {},
     Map<String, FakeProfile> profiles = const {},
   }) async {
     // Escritorio angosto: el carrito en una columna y Mis pedidos uno
@@ -63,10 +74,9 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(auth),
           userRepositoryProvider.overrideWithValue(
-            FakeUserRepository(auth)
-              ..addresses.addAll(addresses)
-              ..profiles.addAll(profiles),
+            FakeUserRepository(auth)..profiles.addAll(profiles),
           ),
+          addressRepositoryProvider.overrideWithValue(addressBook),
           catalogRepositoryProvider.overrideWithValue(catalog),
           orderRepositoryProvider.overrideWithValue(orders),
           storeRepositoryProvider.overrideWithValue(store),
@@ -99,11 +109,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> confirm(WidgetTester tester, String address) async {
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'Dirección de entrega'),
-      address,
-    );
+  /// "Confirmar pedido", a domicilio a la dirección principal.
+  Future<void> confirm(WidgetTester tester) async {
     await tester.ensureVisible(find.text('Confirmar pedido'));
     await tester.tap(find.text('Confirmar pedido'));
     await tester.pumpAndSettle();
@@ -127,7 +134,7 @@ void main() {
     expect(location(router), '/carrito');
     expect(container.read(cartProvider).count, 3);
 
-    await confirm(tester, 'Av. Arequipa 123, Lince');
+    await confirm(tester);
 
     final order = orders.orders.single;
     expect(location(router), '/mis-pedidos?nuevo=${order.id}');
@@ -178,7 +185,7 @@ void main() {
         findsOneWidget,
       );
 
-      await confirm(tester, 'Av. Arequipa 123');
+      await confirm(tester);
 
       expect(orders.orders.single.totalCents, 2490);
       expect(find.text('Total: ${formatSoles(2490)}'), findsOneWidget);
@@ -219,7 +226,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    await confirm(tester, 'Av. Arequipa 123, Lince');
+    await confirm(tester);
 
     final line = orders.placed.single.single;
     expect((line.shownUnitPriceCents, line.shownLineTotalCents), (2490, 2490));
@@ -265,35 +272,22 @@ void main() {
     container.read(cartProvider.notifier).add(rice, 2);
     await tester.pumpAndSettle();
 
-    await confirm(tester, 'Av. Arequipa 123');
+    await confirm(tester);
 
     expect(find.text('Solo quedaba 1 de Sal 1 kg para regalo'), findsOneWidget);
-  });
-
-  testWidgets('propone la dirección del perfil', (tester) async {
-    auth = FakeAuthRepository();
-    final ana = auth.addAccount('ana@tienda.pe', 'secreta', signedIn: true);
-    await pumpApp(
-      tester,
-      '/carrito',
-      addresses: {ana.uid: 'Jr. Cusco 456, Breña'},
-    );
-    container.read(cartProvider.notifier).add(rice);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Jr. Cusco 456, Breña'), findsOneWidget);
   });
 
   testWidgets('pide la dirección antes de llamar al servidor', (tester) async {
     auth = FakeAuthRepository()
       ..addAccount('ana@tienda.pe', 'secreta', signedIn: true);
+    addressBook.saved.clear();
     await pumpApp(tester, '/carrito');
     container.read(cartProvider.notifier).add(rice);
     await tester.pumpAndSettle();
 
-    await confirm(tester, '   ');
+    await confirm(tester);
 
-    expect(find.text('Escribe a dónde llevamos el pedido.'), findsOneWidget);
+    expect(find.text('Agrega una dirección de entrega'), findsOneWidget);
     expect(orders.tokens, isEmpty);
   });
 
@@ -310,7 +304,7 @@ void main() {
     container.read(cartProvider.notifier).add(oil, 3);
     await tester.pumpAndSettle();
 
-    await confirm(tester, 'Av. Arequipa 123');
+    await confirm(tester);
 
     expect(location(router), '/carrito');
     expect(
@@ -350,17 +344,11 @@ void main() {
       final router = await pumpApp(tester, '/carrito');
       container.read(cartProvider.notifier).add(rice);
       await tester.pumpAndSettle();
-      expect(
-        find.widgetWithText(TextFormField, 'Dirección de entrega'),
-        findsOneWidget,
-      );
+      expect(find.text('Dirección de entrega'), findsOneWidget);
 
       await choosePickup(tester);
 
-      expect(
-        find.widgetWithText(TextFormField, 'Dirección de entrega'),
-        findsNothing,
-      );
+      expect(find.text('Dirección de entrega'), findsNothing);
       expect(
         find.text("Recoges tu pedido en Neil's Food Services"),
         findsOneWidget,
@@ -729,7 +717,7 @@ void main() {
       ..addAccount('ana@tienda.pe', 'secreta', signedIn: true);
     await orders.place(
       't',
-      deliveryAddress: 'Av. Arequipa 123',
+      addressId: 'dir-casa',
       lines: [
         (
           productId: 'arroz',
@@ -885,10 +873,6 @@ void main() {
       expect(find.text('Confirmar pedido'), findsOneWidget);
       expect(inBar(tester, find.text('Confirmar pedido')), findsOneWidget);
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Dirección de entrega'),
-        'Av. Arequipa 123, Lince',
-      );
       await tester.tap(inBar(tester, find.text('Confirmar pedido')));
       await tester.pumpAndSettle();
 
@@ -898,19 +882,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sin dirección, lleva la pantalla al campo con su error', (
+    testWidgets('sin dirección, lleva la pantalla al formulario y lo dice', (
       tester,
     ) async {
+      addressBook.saved.clear();
       await pumpPhone(tester);
 
       await tester.tap(inBar(tester, find.text('Confirmar pedido')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Escribe a dónde llevamos el pedido.'), findsOneWidget);
+      expect(
+        inBar(tester, find.text('Agrega una dirección de entrega')),
+        findsOneWidget,
+      );
       expect(orders.tokens, isEmpty);
-      // El campo queda a la vista, entre la barra de arriba y la de abajo.
+      // El formulario queda a la vista, entre la barra de arriba y la de
+      // abajo.
       final field = tester.getRect(
-        find.widgetWithText(TextFormField, 'Dirección de entrega'),
+        find.widgetWithText(TextFormField, 'Dirección'),
       );
       expect(
         field.top,
@@ -929,10 +918,6 @@ void main() {
       );
       final router = await pumpPhone(tester);
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Dirección de entrega'),
-        'Av. Arequipa 123',
-      );
       await tester.tap(inBar(tester, find.text('Confirmar pedido')));
       await tester.pumpAndSettle();
 

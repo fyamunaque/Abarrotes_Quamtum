@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neils/addresses/address.dart';
 import 'package:neils/auth/auth_providers.dart';
+import 'package:neils/cart/cart_address_provider.dart';
 import 'package:neils/cart/cart_provider.dart';
 import 'package:neils/catalog/catalog_providers.dart';
 import 'package:neils/common/api_client.dart';
@@ -21,7 +23,15 @@ void main() {
     auth = FakeAuthRepository()
       ..addAccount('ana@tienda.pe', 'secreta', signedIn: true);
     catalog = FakeCatalogRepository();
-    orders = FakeOrderRepository(catalog);
+    orders = FakeOrderRepository(catalog)
+      ..addressBook = FakeAddressRepository([
+        const CustomerAddress(
+          id: 'dir-casa',
+          kind: AddressKind.home,
+          line: 'Av. Arequipa 123',
+          isDefault: true,
+        ),
+      ]);
     container = ProviderContainer.test(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth),
@@ -38,10 +48,14 @@ void main() {
       ..add(rice, 2)
       ..add(oil);
 
-    final order = await cart.placeOrder(deliveryAddress: 'Av. Arequipa 123');
+    container.read(cartAddressProvider.notifier).choose('dir-casa');
+    final order = await cart.placeOrder(addressId: 'dir-casa');
 
     expect(order.status, OrderStatus.pendingConfirmation);
     expect(order.deliveryAddress, 'Av. Arequipa 123');
+    expect(orders.deliveries.single.$2, 'dir-casa');
+    // La próxima vez, la principal.
+    expect(container.read(cartAddressProvider), isNull);
     expect(order.totalCents, 2 * 2490 + 890);
     expect(orders.tokens, ['token-${auth.current}']);
     expect(container.read(cartProvider).isEmpty, isTrue);
@@ -73,7 +87,7 @@ void main() {
     );
 
     await expectLater(
-      cart.placeOrder(deliveryAddress: 'Av. Arequipa 123'),
+      cart.placeOrder(addressId: 'dir-casa'),
       throwsA(isA<ApiFailure>()),
     );
     expect(container.read(cartProvider).quantityOf('aceite'), 3);
@@ -81,7 +95,7 @@ void main() {
 
   test('con el carrito vacío no llama al servidor', () async {
     await expectLater(
-      cart.placeOrder(deliveryAddress: 'Av. Arequipa 123'),
+      cart.placeOrder(addressId: 'dir-casa'),
       throwsA(isA<ApiFailure>()),
     );
     expect(orders.tokens, isEmpty);
@@ -94,7 +108,7 @@ void main() {
     expect((await container.read(mineProvider.future)).items, isEmpty);
 
     cart.add(rice);
-    final order = await cart.placeOrder(deliveryAddress: 'Av. Arequipa 123');
+    final order = await cart.placeOrder(addressId: 'dir-casa');
 
     final mine = await container.read(mineProvider.future);
     expect([for (final o in mine.items) o.id], [order.id]);

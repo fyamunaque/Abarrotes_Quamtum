@@ -11,6 +11,7 @@ import '../orders/quote.dart';
 import '../session/session.dart';
 import '../session/session_provider.dart';
 import 'cart.dart';
+import 'cart_address_provider.dart';
 import 'cart_storage.dart';
 import 'cart_voucher_provider.dart';
 
@@ -71,7 +72,8 @@ class CartNotifier extends Notifier<Cart> {
   void clear() => state = const Cart();
 
   /// Hace el pedido con lo que hay en el carrito, a nombre de la cuenta
-  /// abierta: a domicilio, a [deliveryAddress], o para recoger en la tienda.
+  /// abierta: a domicilio, a la dirección guardada [addressId], o para
+  /// recoger en la tienda.
   /// Manda el precio que mostraba cada línea y, con [quote] (la cotización
   /// que mostraba el carrito, la de `quoteFor`), el total de la línea con sus
   /// promociones, para que el servidor avise si cobra otro. Si sale bien, vacía el carrito y devuelve el
@@ -83,7 +85,7 @@ class CartNotifier extends Notifier<Cart> {
   /// stock cambió.
   Future<Order> placeOrder({
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
-    String? deliveryAddress,
+    String? addressId,
     Quote? quote,
     String? voucherId,
   }) async {
@@ -97,7 +99,7 @@ class CartNotifier extends Notifier<Cart> {
           .place(
             token,
             fulfillmentType: fulfillmentType,
-            deliveryAddress: deliveryAddress,
+            addressId: addressId,
             lines: [
               for (final line in lines)
                 (
@@ -112,8 +114,10 @@ class CartNotifier extends Notifier<Cart> {
             voucherId: voucherId,
           );
       state = const Cart();
-      // El vale ya se usó (o el pedido salió sin él).
+      // El vale ya se usó (o el pedido salió sin él); la próxima vez, la
+      // dirección principal.
       ref.read(cartVoucherProvider.notifier).choose(null);
+      ref.read(cartAddressProvider.notifier).choose(null);
       ref.read(placedOrderProvider.notifier).set(order);
       ref
         ..invalidate(myOrdersProvider)

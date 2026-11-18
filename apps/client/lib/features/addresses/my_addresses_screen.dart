@@ -81,39 +81,6 @@ class MyAddressesScreen extends ConsumerWidget {
   }
 }
 
-/// El formulario de una dirección en un diálogo; devuelve la guardada, o
-/// null si se cerró sin guardar.
-Future<CustomerAddress?> showAddressForm(
-  BuildContext context, {
-  CustomerAddress? address,
-}) => showDialog<CustomerAddress>(
-  context: context,
-  builder: (context) => Dialog(
-    insetPadding: const EdgeInsets.all(16),
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 520),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              address == null ? 'Agregar dirección' : 'Editar dirección',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            AddressForm(
-              address: address,
-              onSaved: (saved) => Navigator.of(context).pop(saved),
-            ),
-          ],
-        ),
-      ),
-    ),
-  ),
-);
-
 /// Editar, marcar como principal y borrar (con confirmación).
 class _AddressActions extends ConsumerWidget {
   const _AddressActions(this.address);
