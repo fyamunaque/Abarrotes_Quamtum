@@ -58,9 +58,16 @@ abstract final class Routes {
   /// Pide haber ingresado.
   static const myRewards = '/recompensas';
 
+  /// "Mis direcciones": las direcciones guardadas, para elegir una al pedir.
+  /// Pide haber ingresado.
+  static const myAddresses = '/mis-direcciones';
+
   /// Si [path] pide una cuenta (cualquier rol).
   static bool needsAccount(String path) =>
-      path == myOrders || path == myAccount || path == myRewards;
+      path == myOrders ||
+      path == myAccount ||
+      path == myRewards ||
+      path == myAddresses;
 
   /// Grupo protegido: solo el personal, y cada sección con su permiso (ver
   /// route_guard.dart).

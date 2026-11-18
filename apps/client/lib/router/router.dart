@@ -26,6 +26,7 @@ import '../features/catalog/catalog_screen.dart';
 import '../features/catalog/product_detail_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/orders/my_orders_screen.dart';
+import '../features/addresses/my_addresses_screen.dart';
 import '../features/rewards/my_rewards_screen.dart';
 import '../features/admin/rewards/admin_deliver_voucher_screen.dart';
 import '../features/admin/rewards/admin_reward_customers_screen.dart';
@@ -102,6 +103,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.myRewards,
         builder: (_, _) => const MyRewardsScreen(),
+      ),
+      GoRoute(
+        path: Routes.myAddresses,
+        builder: (_, _) => const MyAddressesScreen(),
       ),
       // Solo en debug: en los builds de release esta ruta no existe.
       if (kDebugMode)
