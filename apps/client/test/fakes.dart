@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:neils/addresses/address.dart';
+import 'package:neils/addresses/address_repository.dart';
+import 'package:neils/common/external_links.dart';
+import 'package:neils/location/location_repository.dart';
 import 'package:neils/admin/emails.dart';
 import 'package:neils/admin/categories/admin_categories_repository.dart';
 import 'package:neils/admin/inventory/inventory_providers.dart';
@@ -2486,4 +2490,102 @@ String formatAmount(int cents) {
   return soles == soles.roundToDouble()
       ? soles.toStringAsFixed(0)
       : soles.toString();
+}
+
+/// Las direcciones en memoria, con las reglas del servidor: la primera es la
+/// principal, hasta 10, y borrar la principal pasa la marca a la más nueva.
+class FakeAddressRepository implements AddressRepository {
+  FakeAddressRepository([List<CustomerAddress> addresses = const []])
+    : saved = [...addresses];
+
+  /// Las direcciones, la más nueva al final.
+  final List<CustomerAddress> saved;
+
+  /// Cada dirección que se mandó a crear o guardar, como llegó.
+  final sent = <CustomerAddress>[];
+
+  int _next = 0;
+
+  CustomerAddress _with(CustomerAddress a, {String? id, bool? isDefault}) =>
+      CustomerAddress(
+        id: id ?? a.id,
+        kind: a.kind,
+        name: a.name,
+        line: a.line,
+        details: a.details,
+        reference: a.reference,
+        latitude: a.latitude,
+        longitude: a.longitude,
+        isDefault: isDefault ?? a.isDefault,
+      );
+
+  @override
+  Future<List<CustomerAddress>> list() async => [
+    ...saved.where((a) => a.isDefault),
+    ...saved.reversed.where((a) => !a.isDefault),
+  ];
+
+  @override
+  Future<CustomerAddress> create(CustomerAddress address) async {
+    sent.add(address);
+    if (saved.length >= 10) {
+      throw const ApiFailure(
+        'Ya tienes 10 direcciones: borra una para agregar otra',
+        status: 409,
+      );
+    }
+    final created = _with(
+      address,
+      id: 'dir-${++_next}',
+      isDefault: saved.isEmpty,
+    );
+    saved.add(created);
+    return created;
+  }
+
+  @override
+  Future<CustomerAddress> update(CustomerAddress address) async {
+    sent.add(address);
+    final i = saved.indexWhere((a) => a.id == address.id);
+    return saved[i] = _with(address, isDefault: saved[i].isDefault);
+  }
+
+  @override
+  Future<CustomerAddress> makeDefault(String id) async {
+    for (final (i, a) in saved.indexed) {
+      saved[i] = _with(a, isDefault: a.id == id);
+    }
+    return saved.firstWhere((a) => a.id == id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    final removed = saved.firstWhere((a) => a.id == id);
+    saved.remove(removed);
+    if (removed.isDefault && saved.isNotEmpty) {
+      saved[saved.length - 1] = _with(saved.last, isDefault: true);
+    }
+  }
+}
+
+/// El GPS: con [point], esa ubicación; sin él, como sin permiso.
+class FakeLocationRepository implements LocationRepository {
+  FakeLocationRepository({this.point});
+
+  GeoPoint? point;
+
+  @override
+  Future<GeoPoint> current() async =>
+      point ??
+      (throw const LocationUnavailable(
+        'No pudimos leer tu ubicación: revisa el permiso de ubicación',
+      ));
+}
+
+/// Los enlaces que se abrieron, sin abrir nada.
+class FakeExternalLinks implements ExternalLinks {
+  final opened = <Uri>[];
+
+  @override
+  Future<void> open(Uri uri) async => opened.add(uri);
 }

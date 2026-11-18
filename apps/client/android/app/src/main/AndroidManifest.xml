@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Firebase Auth y el servidor de la tienda. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Usar mi ubicación actual" en las direcciones y en la ubicación de la
+         tienda: solo mientras la app está abierta. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- networkSecurityConfig: HTTP solo hacia el propio teléfono (demo por
          cable con adb reverse); debug lo amplía (ver src/debug/res/xml). -->
     <application
@@ -45,6 +49,11 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- "Ver en Maps": abrir enlaces https en Google Maps o el navegador. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
         </intent>
     </queries>
 </manifest>
