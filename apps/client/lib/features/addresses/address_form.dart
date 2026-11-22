@@ -210,7 +210,7 @@ class _AddressFormState extends ConsumerState<AddressForm> {
             controller: _details,
             enabled: !_busy,
             decoration: const InputDecoration(
-              labelText: 'Departamento, piso o interior (opcional)',
+              labelText: 'Dpto., piso o interior (opcional)',
             ),
             validator: _maxLength(60),
           ),

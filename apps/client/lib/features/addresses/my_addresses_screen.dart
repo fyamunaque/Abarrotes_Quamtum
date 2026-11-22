@@ -46,10 +46,18 @@ class MyAddressesScreen extends ConsumerWidget {
                   Card.outlined(
                     margin: const EdgeInsets.only(bottom: 12),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-                      child: AddressTile(
-                        address,
-                        trailing: _AddressActions(address),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AddressTile(address),
+                          // En una fila debajo: a un costado, en el teléfono
+                          // estiraban la tarjeta.
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: _AddressActions(address),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -130,7 +138,7 @@ class _AddressActions extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(

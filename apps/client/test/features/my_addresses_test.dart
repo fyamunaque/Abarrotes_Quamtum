@@ -128,7 +128,7 @@ void main() {
     await tester.enterText(field('Nombre'), 'Casa de mamá');
     await tester.enterText(field('Dirección'), 'Jr. Lima 5, Barranco');
     await tester.enterText(
-      field('Departamento, piso o interior (opcional)'),
+      field('Dpto., piso o interior (opcional)'),
       'Casa 2',
     );
     await tester.enterText(field('Referencia (opcional)'), 'Portón verde');
@@ -170,7 +170,7 @@ void main() {
     // Editar Trabajo.
     await tapAndSettle(tester, find.byTooltip('Editar Trabajo'));
     await tester.enterText(
-      field('Departamento, piso o interior (opcional)'),
+      field('Dpto., piso o interior (opcional)'),
       'Piso 3',
     );
     await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Guardar'));
