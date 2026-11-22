@@ -4,6 +4,7 @@ import '../auth/guards.dart';
 import '../common/api_route.dart';
 import '../common/http_json.dart';
 import '../common/input_reader.dart';
+import '../common/money.dart';
 import '../generated/protocol.dart';
 import 'store_settings_service.dart';
 
@@ -34,6 +35,11 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
             'pickupInstructions',
             'latitude',
             'longitude',
+            'deliveryBase',
+            'deliveryPerKm',
+            'deliveryRoadFactorPercent',
+            'deliveryZoneKm',
+            'freeDeliveryFrom',
           },
         );
         final name = body.text('name', maxLength: 100, required: false);
@@ -71,6 +77,38 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
             (latitude == null) != (longitude == null)) {
           body.reject('latitude y longitude van juntas');
         }
+        // La tarifa del delivery (en soles; se guarda en céntimos y metros).
+        final deliveryBase = body.cents(
+          'deliveryBase',
+          minCents: 0,
+          maxCents: 10000,
+          required: false,
+        );
+        final deliveryPerKm = body.cents(
+          'deliveryPerKm',
+          minCents: 0,
+          maxCents: 5000,
+          required: false,
+        );
+        final roadFactor = body.integer(
+          'deliveryRoadFactorPercent',
+          min: 100,
+          max: 300,
+          required: false,
+        );
+        final zoneKm = body.decimal(
+          'deliveryZoneKm',
+          min: 0.5,
+          max: 50,
+          required: false,
+          nullable: true,
+        );
+        final freeFrom = body.cents(
+          'freeDeliveryFrom',
+          minCents: 0,
+          required: false,
+          nullable: true,
+        );
         body.check();
 
         final saved = await store.update(session, (current) {
@@ -93,6 +131,21 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
               pickupInstructions: pickupInstructions,
             );
           }
+          settings = settings.copyWith(
+            deliveryBaseCents: deliveryBase,
+            deliveryPerKmCents: deliveryPerKm,
+            deliveryRoadFactorPercent: roadFactor,
+          );
+          if (body.has('deliveryZoneKm')) {
+            settings = settings.copyWith(
+              deliveryZoneMeters: zoneKm == null
+                  ? null
+                  : (zoneKm * 1000).round(),
+            );
+          }
+          if (body.has('freeDeliveryFrom')) {
+            settings = settings.copyWith(freeDeliveryFromCents: freeFrom);
+          }
           return settings;
         }, by: request.currentUser);
         return jsonResponse(200, storeSettingsJson(saved));
@@ -112,6 +165,18 @@ Map<String, Object?> storeSettingsJson(StoreSettings settings) => {
   'pickupInstructions': settings.pickupInstructions,
   'latitude': settings.latitude,
   'longitude': settings.longitude,
+  // La tarifa del delivery: montos en texto, la zona en km.
+  'deliveryBase': formatMoney(settings.deliveryBaseCents),
+  'deliveryPerKm': formatMoney(settings.deliveryPerKmCents),
+  'deliveryRoadFactorPercent': settings.deliveryRoadFactorPercent,
+  'deliveryZoneKm': switch (settings.deliveryZoneMeters) {
+    final meters? => meters / 1000,
+    null => null,
+  },
+  'freeDeliveryFrom': switch (settings.freeDeliveryFromCents) {
+    final cents? => formatMoney(cents),
+    null => null,
+  },
   'updatedAt': settings.id == null
       ? null
       : settings.updatedAt.toUtc().toIso8601String(),

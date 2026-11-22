@@ -13,6 +13,8 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:abarrotes_server/src/generated/protocol.dart' as _i1p9jj0z;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../orders/delivery_fee_offer.dart' as _ig0ku1ai;
+import '../orders/delivery_fee_status.dart' as _inv9o69z;
 import '../orders/fulfillment_type.dart' as _icim3nyh;
 import '../orders/order_item.dart' as _iuzd2jqp;
 import '../orders/order_status.dart' as _i2b33p21;
@@ -34,6 +36,11 @@ abstract class Order
     this.deliveryReference,
     this.deliveryLatitude,
     this.deliveryLongitude,
+    _inv9o69z.DeliveryFeeStatus? deliveryFeeStatus,
+    int? deliveryFeeCents,
+    this.deliveryFeeEstimateCents,
+    this.deliveryDistanceMeters,
+    this.cancelReason,
     this.pickupCode,
     this.readyForPickupAt,
     this.deliveryCode,
@@ -46,10 +53,14 @@ abstract class Order
     required this.customerId,
     this.customer,
     this.items,
+    this.deliveryFeeOffers,
   }) : status = status ?? _i2b33p21.OrderStatus.pendingConfirmation,
        fulfillmentType = fulfillmentType ?? _icim3nyh.FulfillmentType.delivery,
        subtotalCents = subtotalCents ?? 0,
        discountCents = discountCents ?? 0,
+       deliveryFeeStatus =
+           deliveryFeeStatus ?? _inv9o69z.DeliveryFeeStatus.notNeeded,
+       deliveryFeeCents = deliveryFeeCents ?? 0,
        rewardDiscountCents = rewardDiscountCents ?? 0,
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
@@ -68,6 +79,11 @@ abstract class Order
     String? deliveryReference,
     double? deliveryLatitude,
     double? deliveryLongitude,
+    _inv9o69z.DeliveryFeeStatus? deliveryFeeStatus,
+    int? deliveryFeeCents,
+    int? deliveryFeeEstimateCents,
+    int? deliveryDistanceMeters,
+    String? cancelReason,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -80,6 +96,7 @@ abstract class Order
     required _is.UuidValue customerId,
     _iqzoui01.User? customer,
     List<_iuzd2jqp.OrderItem>? items,
+    List<_ig0ku1ai.DeliveryFeeOffer>? deliveryFeeOffers,
   }) = _OrderImpl;
 
   factory Order.fromJson(Map<String, dynamic> jsonSerialization) {
@@ -110,6 +127,17 @@ abstract class Order
           ?.toDouble(),
       deliveryLongitude: (jsonSerialization['deliveryLongitude'] as num?)
           ?.toDouble(),
+      deliveryFeeStatus: jsonSerialization['deliveryFeeStatus'] == null
+          ? null
+          : _inv9o69z.DeliveryFeeStatus.fromJson(
+              (jsonSerialization['deliveryFeeStatus'] as String),
+            ),
+      deliveryFeeCents: jsonSerialization['deliveryFeeCents'] as int?,
+      deliveryFeeEstimateCents:
+          jsonSerialization['deliveryFeeEstimateCents'] as int?,
+      deliveryDistanceMeters:
+          jsonSerialization['deliveryDistanceMeters'] as int?,
+      cancelReason: jsonSerialization['cancelReason'] as String?,
       pickupCode: jsonSerialization['pickupCode'] as String?,
       readyForPickupAt: jsonSerialization['readyForPickupAt'] == null
           ? null
@@ -140,6 +168,11 @@ abstract class Order
           ? null
           : _i1p9jj0z.Protocol().deserialize<List<_iuzd2jqp.OrderItem>>(
               jsonSerialization['items'],
+            ),
+      deliveryFeeOffers: jsonSerialization['deliveryFeeOffers'] == null
+          ? null
+          : _i1p9jj0z.Protocol().deserialize<List<_ig0ku1ai.DeliveryFeeOffer>>(
+              jsonSerialization['deliveryFeeOffers'],
             ),
     );
   }
@@ -188,6 +221,24 @@ abstract class Order
 
   double? deliveryLongitude;
 
+  /// El envío acordado (solo a domicilio, con una dirección guardada): en
+  /// qué está y el costo vigente (la última propuesta; el aceptado, al
+  /// aceptarse). Va aparte de totalCents.
+  _inv9o69z.DeliveryFeeStatus deliveryFeeStatus;
+
+  int deliveryFeeCents;
+
+  /// El estimado con la tarifa por km al hacer el pedido (lo que vio el
+  /// cliente y la sugerencia del trabajador); null si no hubo.
+  int? deliveryFeeEstimateCents;
+
+  /// La distancia de la tienda a la dirección (en línea recta, por el
+  /// ajuste por calles), si se conocen las dos ubicaciones.
+  int? deliveryDistanceMeters;
+
+  /// Por qué se canceló, si quien lo canceló lo dijo.
+  String? cancelReason;
+
   /// Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   /// Lo genera el servidor; único en toda la tabla.
   String? pickupCode;
@@ -225,6 +276,8 @@ abstract class Order
 
   List<_iuzd2jqp.OrderItem>? items;
 
+  List<_ig0ku1ai.DeliveryFeeOffer>? deliveryFeeOffers;
+
   @override
   _is.Table<_is.UuidValue?> get table => t;
 
@@ -245,6 +298,11 @@ abstract class Order
     String? deliveryReference,
     double? deliveryLatitude,
     double? deliveryLongitude,
+    _inv9o69z.DeliveryFeeStatus? deliveryFeeStatus,
+    int? deliveryFeeCents,
+    int? deliveryFeeEstimateCents,
+    int? deliveryDistanceMeters,
+    String? cancelReason,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -257,6 +315,7 @@ abstract class Order
     _is.UuidValue? customerId,
     _iqzoui01.User? customer,
     List<_iuzd2jqp.OrderItem>? items,
+    List<_ig0ku1ai.DeliveryFeeOffer>? deliveryFeeOffers,
   });
   @override
   Map<String, dynamic> toJson() {
@@ -276,6 +335,13 @@ abstract class Order
       if (deliveryReference != null) 'deliveryReference': deliveryReference,
       if (deliveryLatitude != null) 'deliveryLatitude': deliveryLatitude,
       if (deliveryLongitude != null) 'deliveryLongitude': deliveryLongitude,
+      'deliveryFeeStatus': deliveryFeeStatus.toJson(),
+      'deliveryFeeCents': deliveryFeeCents,
+      if (deliveryFeeEstimateCents != null)
+        'deliveryFeeEstimateCents': deliveryFeeEstimateCents,
+      if (deliveryDistanceMeters != null)
+        'deliveryDistanceMeters': deliveryDistanceMeters,
+      if (cancelReason != null) 'cancelReason': cancelReason,
       if (pickupCode != null) 'pickupCode': pickupCode,
       if (readyForPickupAt != null)
         'readyForPickupAt': readyForPickupAt?.toJson(),
@@ -290,6 +356,10 @@ abstract class Order
       'customerId': customerId.toJson(),
       if (customer != null) 'customer': customer?.toJson(),
       if (items != null) 'items': items?.toJson(valueToJson: (v) => v.toJson()),
+      if (deliveryFeeOffers != null)
+        'deliveryFeeOffers': deliveryFeeOffers?.toJson(
+          valueToJson: (v) => v.toJson(),
+        ),
     };
   }
 
@@ -311,6 +381,13 @@ abstract class Order
       if (deliveryReference != null) 'deliveryReference': deliveryReference,
       if (deliveryLatitude != null) 'deliveryLatitude': deliveryLatitude,
       if (deliveryLongitude != null) 'deliveryLongitude': deliveryLongitude,
+      'deliveryFeeStatus': deliveryFeeStatus.toJson(),
+      'deliveryFeeCents': deliveryFeeCents,
+      if (deliveryFeeEstimateCents != null)
+        'deliveryFeeEstimateCents': deliveryFeeEstimateCents,
+      if (deliveryDistanceMeters != null)
+        'deliveryDistanceMeters': deliveryDistanceMeters,
+      if (cancelReason != null) 'cancelReason': cancelReason,
       if (pickupCode != null) 'pickupCode': pickupCode,
       if (readyForPickupAt != null)
         'readyForPickupAt': readyForPickupAt?.toJson(),
@@ -326,16 +403,22 @@ abstract class Order
       if (customer != null) 'customer': customer?.toJsonForProtocol(),
       if (items != null)
         'items': items?.toJson(valueToJson: (v) => v.toJsonForProtocol()),
+      if (deliveryFeeOffers != null)
+        'deliveryFeeOffers': deliveryFeeOffers?.toJson(
+          valueToJson: (v) => v.toJsonForProtocol(),
+        ),
     };
   }
 
   static OrderInclude include({
     _iqzoui01.UserInclude? customer,
     _iuzd2jqp.OrderItemIncludeList? items,
+    _ig0ku1ai.DeliveryFeeOfferIncludeList? deliveryFeeOffers,
   }) {
     return OrderInclude._(
       customer: customer,
       items: items,
+      deliveryFeeOffers: deliveryFeeOffers,
     );
   }
 
@@ -380,6 +463,11 @@ class _OrderImpl extends Order {
     String? deliveryReference,
     double? deliveryLatitude,
     double? deliveryLongitude,
+    _inv9o69z.DeliveryFeeStatus? deliveryFeeStatus,
+    int? deliveryFeeCents,
+    int? deliveryFeeEstimateCents,
+    int? deliveryDistanceMeters,
+    String? cancelReason,
     String? pickupCode,
     DateTime? readyForPickupAt,
     String? deliveryCode,
@@ -392,6 +480,7 @@ class _OrderImpl extends Order {
     required _is.UuidValue customerId,
     _iqzoui01.User? customer,
     List<_iuzd2jqp.OrderItem>? items,
+    List<_ig0ku1ai.DeliveryFeeOffer>? deliveryFeeOffers,
   }) : super._(
          id: id,
          number: number,
@@ -406,6 +495,11 @@ class _OrderImpl extends Order {
          deliveryReference: deliveryReference,
          deliveryLatitude: deliveryLatitude,
          deliveryLongitude: deliveryLongitude,
+         deliveryFeeStatus: deliveryFeeStatus,
+         deliveryFeeCents: deliveryFeeCents,
+         deliveryFeeEstimateCents: deliveryFeeEstimateCents,
+         deliveryDistanceMeters: deliveryDistanceMeters,
+         cancelReason: cancelReason,
          pickupCode: pickupCode,
          readyForPickupAt: readyForPickupAt,
          deliveryCode: deliveryCode,
@@ -418,6 +512,7 @@ class _OrderImpl extends Order {
          customerId: customerId,
          customer: customer,
          items: items,
+         deliveryFeeOffers: deliveryFeeOffers,
        );
 
   /// Returns a shallow copy of this [Order]
@@ -438,6 +533,11 @@ class _OrderImpl extends Order {
     Object? deliveryReference = _Undefined,
     Object? deliveryLatitude = _Undefined,
     Object? deliveryLongitude = _Undefined,
+    _inv9o69z.DeliveryFeeStatus? deliveryFeeStatus,
+    int? deliveryFeeCents,
+    Object? deliveryFeeEstimateCents = _Undefined,
+    Object? deliveryDistanceMeters = _Undefined,
+    Object? cancelReason = _Undefined,
     Object? pickupCode = _Undefined,
     Object? readyForPickupAt = _Undefined,
     Object? deliveryCode = _Undefined,
@@ -450,6 +550,7 @@ class _OrderImpl extends Order {
     _is.UuidValue? customerId,
     Object? customer = _Undefined,
     Object? items = _Undefined,
+    Object? deliveryFeeOffers = _Undefined,
   }) {
     return Order(
       id: id is _is.UuidValue? ? id : this.id,
@@ -477,6 +578,15 @@ class _OrderImpl extends Order {
       deliveryLongitude: deliveryLongitude is double?
           ? deliveryLongitude
           : this.deliveryLongitude,
+      deliveryFeeStatus: deliveryFeeStatus ?? this.deliveryFeeStatus,
+      deliveryFeeCents: deliveryFeeCents ?? this.deliveryFeeCents,
+      deliveryFeeEstimateCents: deliveryFeeEstimateCents is int?
+          ? deliveryFeeEstimateCents
+          : this.deliveryFeeEstimateCents,
+      deliveryDistanceMeters: deliveryDistanceMeters is int?
+          ? deliveryDistanceMeters
+          : this.deliveryDistanceMeters,
+      cancelReason: cancelReason is String? ? cancelReason : this.cancelReason,
       pickupCode: pickupCode is String? ? pickupCode : this.pickupCode,
       readyForPickupAt: readyForPickupAt is DateTime?
           ? readyForPickupAt
@@ -499,6 +609,9 @@ class _OrderImpl extends Order {
       items: items is List<_iuzd2jqp.OrderItem>?
           ? items
           : this.items?.map((e0) => e0.copyWith()).toList(),
+      deliveryFeeOffers: deliveryFeeOffers is List<_ig0ku1ai.DeliveryFeeOffer>?
+          ? deliveryFeeOffers
+          : this.deliveryFeeOffers?.map((e0) => e0.copyWith()).toList(),
     );
   }
 }
@@ -572,6 +685,35 @@ class OrderUpdateTable extends _is.UpdateTable<OrderTable> {
   _is.ColumnValue<double, double> deliveryLongitude(double? value) =>
       _is.ColumnValue(
         table.deliveryLongitude,
+        value,
+      );
+
+  _is.ColumnValue<_inv9o69z.DeliveryFeeStatus, _inv9o69z.DeliveryFeeStatus>
+  deliveryFeeStatus(_inv9o69z.DeliveryFeeStatus value) => _is.ColumnValue(
+    table.deliveryFeeStatus,
+    value,
+  );
+
+  _is.ColumnValue<int, int> deliveryFeeCents(int value) => _is.ColumnValue(
+    table.deliveryFeeCents,
+    value,
+  );
+
+  _is.ColumnValue<int, int> deliveryFeeEstimateCents(int? value) =>
+      _is.ColumnValue(
+        table.deliveryFeeEstimateCents,
+        value,
+      );
+
+  _is.ColumnValue<int, int> deliveryDistanceMeters(int? value) =>
+      _is.ColumnValue(
+        table.deliveryDistanceMeters,
+        value,
+      );
+
+  _is.ColumnValue<String, String> cancelReason(String? value) =>
+      _is.ColumnValue(
+        table.cancelReason,
         value,
       );
 
@@ -691,6 +833,29 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
       'deliveryLongitude',
       this,
     );
+    deliveryFeeStatus = _is.ColumnEnum(
+      'deliveryFeeStatus',
+      this,
+      _is.EnumSerialization.byName,
+      hasDefault: true,
+    );
+    deliveryFeeCents = _is.ColumnInt(
+      'deliveryFeeCents',
+      this,
+      hasDefault: true,
+    );
+    deliveryFeeEstimateCents = _is.ColumnInt(
+      'deliveryFeeEstimateCents',
+      this,
+    );
+    deliveryDistanceMeters = _is.ColumnInt(
+      'deliveryDistanceMeters',
+      this,
+    );
+    cancelReason = _is.ColumnString(
+      'cancelReason',
+      this,
+    );
     pickupCode = _is.ColumnString(
       'pickupCode',
       this,
@@ -775,6 +940,24 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
 
   late final _is.ColumnDouble deliveryLongitude;
 
+  /// El envío acordado (solo a domicilio, con una dirección guardada): en
+  /// qué está y el costo vigente (la última propuesta; el aceptado, al
+  /// aceptarse). Va aparte de totalCents.
+  late final _is.ColumnEnum<_inv9o69z.DeliveryFeeStatus> deliveryFeeStatus;
+
+  late final _is.ColumnInt deliveryFeeCents;
+
+  /// El estimado con la tarifa por km al hacer el pedido (lo que vio el
+  /// cliente y la sugerencia del trabajador); null si no hubo.
+  late final _is.ColumnInt deliveryFeeEstimateCents;
+
+  /// La distancia de la tienda a la dirección (en línea recta, por el
+  /// ajuste por calles), si se conocen las dos ubicaciones.
+  late final _is.ColumnInt deliveryDistanceMeters;
+
+  /// Por qué se canceló, si quien lo canceló lo dijo.
+  late final _is.ColumnString cancelReason;
+
   /// Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   /// Lo genera el servidor; único en toda la tabla.
   late final _is.ColumnString pickupCode;
@@ -814,6 +997,10 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
 
   _is.ManyRelation<_iuzd2jqp.OrderItemTable>? _items;
 
+  _ig0ku1ai.DeliveryFeeOfferTable? ___deliveryFeeOffers;
+
+  _is.ManyRelation<_ig0ku1ai.DeliveryFeeOfferTable>? _deliveryFeeOffers;
+
   _iqzoui01.UserTable get customer {
     if (_customer != null) return _customer!;
     _customer = _is.createRelationTable(
@@ -840,6 +1027,19 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     return ___items!;
   }
 
+  _ig0ku1ai.DeliveryFeeOfferTable get __deliveryFeeOffers {
+    if (___deliveryFeeOffers != null) return ___deliveryFeeOffers!;
+    ___deliveryFeeOffers = _is.createRelationTable(
+      relationFieldName: '__deliveryFeeOffers',
+      field: Order.t.id,
+      foreignField: _ig0ku1ai.DeliveryFeeOffer.t.orderId,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _ig0ku1ai.DeliveryFeeOfferTable(tableRelation: foreignTableRelation),
+    );
+    return ___deliveryFeeOffers!;
+  }
+
   _is.ManyRelation<_iuzd2jqp.OrderItemTable> get items {
     if (_items != null) return _items!;
     var relationTable = _is.createRelationTable(
@@ -859,6 +1059,25 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     return _items!;
   }
 
+  _is.ManyRelation<_ig0ku1ai.DeliveryFeeOfferTable> get deliveryFeeOffers {
+    if (_deliveryFeeOffers != null) return _deliveryFeeOffers!;
+    var relationTable = _is.createRelationTable(
+      relationFieldName: 'deliveryFeeOffers',
+      field: Order.t.id,
+      foreignField: _ig0ku1ai.DeliveryFeeOffer.t.orderId,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _ig0ku1ai.DeliveryFeeOfferTable(tableRelation: foreignTableRelation),
+    );
+    _deliveryFeeOffers = _is.ManyRelation<_ig0ku1ai.DeliveryFeeOfferTable>(
+      tableWithRelations: relationTable,
+      table: _ig0ku1ai.DeliveryFeeOfferTable(
+        tableRelation: relationTable.tableRelation!.lastRelation,
+      ),
+    );
+    return _deliveryFeeOffers!;
+  }
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -874,6 +1093,11 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     deliveryReference,
     deliveryLatitude,
     deliveryLongitude,
+    deliveryFeeStatus,
+    deliveryFeeCents,
+    deliveryFeeEstimateCents,
+    deliveryDistanceMeters,
+    cancelReason,
     pickupCode,
     readyForPickupAt,
     deliveryCode,
@@ -894,6 +1118,9 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     if (relationField == 'items') {
       return __items;
     }
+    if (relationField == 'deliveryFeeOffers') {
+      return __deliveryFeeOffers;
+    }
     return null;
   }
 }
@@ -902,19 +1129,24 @@ class OrderInclude extends _is.IncludeObject {
   OrderInclude._({
     _iqzoui01.UserInclude? customer,
     _iuzd2jqp.OrderItemIncludeList? items,
+    _ig0ku1ai.DeliveryFeeOfferIncludeList? deliveryFeeOffers,
   }) {
     _customer = customer;
     _items = items;
+    _deliveryFeeOffers = deliveryFeeOffers;
   }
 
   _iqzoui01.UserInclude? _customer;
 
   _iuzd2jqp.OrderItemIncludeList? _items;
 
+  _ig0ku1ai.DeliveryFeeOfferIncludeList? _deliveryFeeOffers;
+
   @override
   Map<String, _is.Include?> get includes => {
     'customer': _customer,
     'items': _items,
+    'deliveryFeeOffers': _deliveryFeeOffers,
   };
 
   @override
@@ -1372,6 +1604,31 @@ class OrderAttachRepository {
       transaction: transaction,
     );
   }
+
+  /// Creates a relation between this [Order] and the given [DeliveryFeeOffer]s
+  /// by setting each [DeliveryFeeOffer]'s foreign key `orderId` to refer to this [Order].
+  Future<void> deliveryFeeOffers(
+    _is.DatabaseSession session,
+    Order order,
+    List<_ig0ku1ai.DeliveryFeeOffer> deliveryFeeOffer, {
+    _is.Transaction? transaction,
+  }) async {
+    if (deliveryFeeOffer.any((e) => e.id == null)) {
+      throw ArgumentError.notNull('deliveryFeeOffer.id');
+    }
+    if (order.id == null) {
+      throw ArgumentError.notNull('order.id');
+    }
+
+    var $deliveryFeeOffer = deliveryFeeOffer
+        .map((e) => e.copyWith(orderId: order.id))
+        .toList();
+    await session.db.update<_ig0ku1ai.DeliveryFeeOffer>(
+      $deliveryFeeOffer,
+      columns: [_ig0ku1ai.DeliveryFeeOffer.t.orderId],
+      transaction: transaction,
+    );
+  }
 }
 
 class OrderAttachRowRepository {
@@ -1419,6 +1676,29 @@ class OrderAttachRowRepository {
     await session.db.updateRow<_iuzd2jqp.OrderItem>(
       $orderItem,
       columns: [_iuzd2jqp.OrderItem.t.orderId],
+      transaction: transaction,
+    );
+  }
+
+  /// Creates a relation between this [Order] and the given [DeliveryFeeOffer]
+  /// by setting the [DeliveryFeeOffer]'s foreign key `orderId` to refer to this [Order].
+  Future<void> deliveryFeeOffers(
+    _is.DatabaseSession session,
+    Order order,
+    _ig0ku1ai.DeliveryFeeOffer deliveryFeeOffer, {
+    _is.Transaction? transaction,
+  }) async {
+    if (deliveryFeeOffer.id == null) {
+      throw ArgumentError.notNull('deliveryFeeOffer.id');
+    }
+    if (order.id == null) {
+      throw ArgumentError.notNull('order.id');
+    }
+
+    var $deliveryFeeOffer = deliveryFeeOffer.copyWith(orderId: order.id);
+    await session.db.updateRow<_ig0ku1ai.DeliveryFeeOffer>(
+      $deliveryFeeOffer,
+      columns: [_ig0ku1ai.DeliveryFeeOffer.t.orderId],
       transaction: transaction,
     );
   }

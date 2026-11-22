@@ -31,10 +31,18 @@ abstract class StoreSettings
     this.pickupInstructions,
     this.latitude,
     this.longitude,
+    int? deliveryBaseCents,
+    int? deliveryPerKmCents,
+    int? deliveryRoadFactorPercent,
+    this.deliveryZoneMeters,
+    this.freeDeliveryFromCents,
     DateTime? updatedAt,
     this.updatedByUserId,
     this.updatedBy,
   }) : singleton = singleton ?? true,
+       deliveryBaseCents = deliveryBaseCents ?? 0,
+       deliveryPerKmCents = deliveryPerKmCents ?? 0,
+       deliveryRoadFactorPercent = deliveryRoadFactorPercent ?? 130,
        updatedAt = updatedAt ?? DateTime.now();
 
   factory StoreSettings({
@@ -48,6 +56,11 @@ abstract class StoreSettings
     String? pickupInstructions,
     double? latitude,
     double? longitude,
+    int? deliveryBaseCents,
+    int? deliveryPerKmCents,
+    int? deliveryRoadFactorPercent,
+    int? deliveryZoneMeters,
+    int? freeDeliveryFromCents,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -69,6 +82,12 @@ abstract class StoreSettings
       pickupInstructions: jsonSerialization['pickupInstructions'] as String?,
       latitude: (jsonSerialization['latitude'] as num?)?.toDouble(),
       longitude: (jsonSerialization['longitude'] as num?)?.toDouble(),
+      deliveryBaseCents: jsonSerialization['deliveryBaseCents'] as int?,
+      deliveryPerKmCents: jsonSerialization['deliveryPerKmCents'] as int?,
+      deliveryRoadFactorPercent:
+          jsonSerialization['deliveryRoadFactorPercent'] as int?,
+      deliveryZoneMeters: jsonSerialization['deliveryZoneMeters'] as int?,
+      freeDeliveryFromCents: jsonSerialization['freeDeliveryFromCents'] as int?,
       updatedAt: jsonSerialization['updatedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['updatedAt']),
@@ -115,6 +134,23 @@ abstract class StoreSettings
 
   double? longitude;
 
+  /// La tarifa del delivery, para el estimado y la sugerencia del
+  /// trabajador: la base más lo de cada km (de 0 a S/ 100 y de 0 a S/ 50).
+  int deliveryBaseCents;
+
+  int deliveryPerKmCents;
+
+  /// El ajuste por calles: 130 cuenta 1 km en línea recta como 1.3.
+  int deliveryRoadFactorPercent;
+
+  /// La zona habitual (de 0.5 a 50 km); fuera, el ticket avisa. Null: sin
+  /// zona.
+  int? deliveryZoneMeters;
+
+  /// Desde este monto (lo que se paga por los productos) el estimado es
+  /// gratis. Null: nunca.
+  int? freeDeliveryFromCents;
+
   DateTime updatedAt;
 
   /// Quién lo editó por última vez.
@@ -139,6 +175,11 @@ abstract class StoreSettings
     String? pickupInstructions,
     double? latitude,
     double? longitude,
+    int? deliveryBaseCents,
+    int? deliveryPerKmCents,
+    int? deliveryRoadFactorPercent,
+    int? deliveryZoneMeters,
+    int? freeDeliveryFromCents,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -157,6 +198,12 @@ abstract class StoreSettings
       if (pickupInstructions != null) 'pickupInstructions': pickupInstructions,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
+      'deliveryBaseCents': deliveryBaseCents,
+      'deliveryPerKmCents': deliveryPerKmCents,
+      'deliveryRoadFactorPercent': deliveryRoadFactorPercent,
+      if (deliveryZoneMeters != null) 'deliveryZoneMeters': deliveryZoneMeters,
+      if (freeDeliveryFromCents != null)
+        'freeDeliveryFromCents': freeDeliveryFromCents,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJson(),
@@ -177,6 +224,12 @@ abstract class StoreSettings
       if (pickupInstructions != null) 'pickupInstructions': pickupInstructions,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
+      'deliveryBaseCents': deliveryBaseCents,
+      'deliveryPerKmCents': deliveryPerKmCents,
+      'deliveryRoadFactorPercent': deliveryRoadFactorPercent,
+      if (deliveryZoneMeters != null) 'deliveryZoneMeters': deliveryZoneMeters,
+      if (freeDeliveryFromCents != null)
+        'freeDeliveryFromCents': freeDeliveryFromCents,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJsonForProtocol(),
@@ -225,6 +278,11 @@ class _StoreSettingsImpl extends StoreSettings {
     String? pickupInstructions,
     double? latitude,
     double? longitude,
+    int? deliveryBaseCents,
+    int? deliveryPerKmCents,
+    int? deliveryRoadFactorPercent,
+    int? deliveryZoneMeters,
+    int? freeDeliveryFromCents,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -239,6 +297,11 @@ class _StoreSettingsImpl extends StoreSettings {
          pickupInstructions: pickupInstructions,
          latitude: latitude,
          longitude: longitude,
+         deliveryBaseCents: deliveryBaseCents,
+         deliveryPerKmCents: deliveryPerKmCents,
+         deliveryRoadFactorPercent: deliveryRoadFactorPercent,
+         deliveryZoneMeters: deliveryZoneMeters,
+         freeDeliveryFromCents: freeDeliveryFromCents,
          updatedAt: updatedAt,
          updatedByUserId: updatedByUserId,
          updatedBy: updatedBy,
@@ -259,6 +322,11 @@ class _StoreSettingsImpl extends StoreSettings {
     Object? pickupInstructions = _Undefined,
     Object? latitude = _Undefined,
     Object? longitude = _Undefined,
+    int? deliveryBaseCents,
+    int? deliveryPerKmCents,
+    int? deliveryRoadFactorPercent,
+    Object? deliveryZoneMeters = _Undefined,
+    Object? freeDeliveryFromCents = _Undefined,
     DateTime? updatedAt,
     Object? updatedByUserId = _Undefined,
     Object? updatedBy = _Undefined,
@@ -276,6 +344,16 @@ class _StoreSettingsImpl extends StoreSettings {
           : this.pickupInstructions,
       latitude: latitude is double? ? latitude : this.latitude,
       longitude: longitude is double? ? longitude : this.longitude,
+      deliveryBaseCents: deliveryBaseCents ?? this.deliveryBaseCents,
+      deliveryPerKmCents: deliveryPerKmCents ?? this.deliveryPerKmCents,
+      deliveryRoadFactorPercent:
+          deliveryRoadFactorPercent ?? this.deliveryRoadFactorPercent,
+      deliveryZoneMeters: deliveryZoneMeters is int?
+          ? deliveryZoneMeters
+          : this.deliveryZoneMeters,
+      freeDeliveryFromCents: freeDeliveryFromCents is int?
+          ? freeDeliveryFromCents
+          : this.freeDeliveryFromCents,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedByUserId: updatedByUserId is _is.UuidValue?
           ? updatedByUserId
@@ -337,6 +415,33 @@ class StoreSettingsUpdateTable extends _is.UpdateTable<StoreSettingsTable> {
     value,
   );
 
+  _is.ColumnValue<int, int> deliveryBaseCents(int value) => _is.ColumnValue(
+    table.deliveryBaseCents,
+    value,
+  );
+
+  _is.ColumnValue<int, int> deliveryPerKmCents(int value) => _is.ColumnValue(
+    table.deliveryPerKmCents,
+    value,
+  );
+
+  _is.ColumnValue<int, int> deliveryRoadFactorPercent(int value) =>
+      _is.ColumnValue(
+        table.deliveryRoadFactorPercent,
+        value,
+      );
+
+  _is.ColumnValue<int, int> deliveryZoneMeters(int? value) => _is.ColumnValue(
+    table.deliveryZoneMeters,
+    value,
+  );
+
+  _is.ColumnValue<int, int> freeDeliveryFromCents(int? value) =>
+      _is.ColumnValue(
+        table.freeDeliveryFromCents,
+        value,
+      );
+
   _is.ColumnValue<DateTime, DateTime> updatedAt(DateTime value) =>
       _is.ColumnValue(
         table.updatedAt,
@@ -392,6 +497,29 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
       'longitude',
       this,
     );
+    deliveryBaseCents = _is.ColumnInt(
+      'deliveryBaseCents',
+      this,
+      hasDefault: true,
+    );
+    deliveryPerKmCents = _is.ColumnInt(
+      'deliveryPerKmCents',
+      this,
+      hasDefault: true,
+    );
+    deliveryRoadFactorPercent = _is.ColumnInt(
+      'deliveryRoadFactorPercent',
+      this,
+      hasDefault: true,
+    );
+    deliveryZoneMeters = _is.ColumnInt(
+      'deliveryZoneMeters',
+      this,
+    );
+    freeDeliveryFromCents = _is.ColumnInt(
+      'freeDeliveryFromCents',
+      this,
+    );
     updatedAt = _is.ColumnDateTime(
       'updatedAt',
       this,
@@ -428,6 +556,23 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
 
   late final _is.ColumnDouble longitude;
 
+  /// La tarifa del delivery, para el estimado y la sugerencia del
+  /// trabajador: la base más lo de cada km (de 0 a S/ 100 y de 0 a S/ 50).
+  late final _is.ColumnInt deliveryBaseCents;
+
+  late final _is.ColumnInt deliveryPerKmCents;
+
+  /// El ajuste por calles: 130 cuenta 1 km en línea recta como 1.3.
+  late final _is.ColumnInt deliveryRoadFactorPercent;
+
+  /// La zona habitual (de 0.5 a 50 km); fuera, el ticket avisa. Null: sin
+  /// zona.
+  late final _is.ColumnInt deliveryZoneMeters;
+
+  /// Desde este monto (lo que se paga por los productos) el estimado es
+  /// gratis. Null: nunca.
+  late final _is.ColumnInt freeDeliveryFromCents;
+
   late final _is.ColumnDateTime updatedAt;
 
   /// Quién lo editó por última vez.
@@ -460,6 +605,11 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
     pickupInstructions,
     latitude,
     longitude,
+    deliveryBaseCents,
+    deliveryPerKmCents,
+    deliveryRoadFactorPercent,
+    deliveryZoneMeters,
+    freeDeliveryFromCents,
     updatedAt,
     updatedByUserId,
   ];

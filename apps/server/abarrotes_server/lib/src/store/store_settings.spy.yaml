@@ -19,6 +19,18 @@ fields:
   ### distancias del delivery. Las dos juntas o ninguna.
   latitude: double?
   longitude: double?
+  ### La tarifa del delivery, para el estimado y la sugerencia del
+  ### trabajador: la base más lo de cada km (de 0 a S/ 100 y de 0 a S/ 50).
+  deliveryBaseCents: int, default=0
+  deliveryPerKmCents: int, default=0
+  ### El ajuste por calles: 130 cuenta 1 km en línea recta como 1.3.
+  deliveryRoadFactorPercent: int, default=130
+  ### La zona habitual (de 0.5 a 50 km); fuera, el ticket avisa. Null: sin
+  ### zona.
+  deliveryZoneMeters: int?
+  ### Desde este monto (lo que se paga por los productos) el estimado es
+  ### gratis. Null: nunca.
+  freeDeliveryFromCents: int?
   updatedAt: DateTime, default=now
   ### Quién lo editó por última vez.
   updatedByUserId: UuidValue?
