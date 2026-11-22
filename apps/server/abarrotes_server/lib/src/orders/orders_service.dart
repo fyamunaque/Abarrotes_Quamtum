@@ -16,6 +16,8 @@ import 'order_number.dart';
 import 'order_status_notifier.dart';
 import 'pickup_code.dart';
 import 'delivery_addresses.dart';
+import 'delivery_estimate.dart';
+import 'delivery_rates.dart';
 import 'states/order_states.dart';
 import 'voucher_benefits.dart';
 import 'voucher_discount.dart';
@@ -52,13 +54,15 @@ typedef PlacedOrder = ({
 
 /// Cómo se cobraría un carrito: las líneas (con el regalo del vale, si lo
 /// hay), los productos para mostrarlas, los puntos que daría, los vales del
-/// cliente que sirven para ese carrito y el que se aplicó.
+/// cliente que sirven para ese carrito, el que se aplicó y el estimado del
+/// envío a su dirección.
 typedef OrderQuote = ({
   PricedCart cart,
   Map<UuidValue, Product> products,
   int pointsEstimate,
   List<VoucherOffer> vouchers,
   AppliedVoucher? voucher,
+  DeliveryEstimate delivery,
 });
 
 /// En qué va un pedido, para que el cliente filtre los suyos: en curso (ni
@@ -81,6 +85,7 @@ class OrdersService {
     this._events = const NoOrderEvents(),
     this._vouchers = const NoVoucherBenefits(),
     this._addresses = const NoDeliveryAddresses(),
+    this._rates = const NoDeliveryRates(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -103,6 +108,9 @@ class OrdersService {
   /// Las direcciones guardadas de los clientes: la que eligió, o su
   /// principal.
   final DeliveryAddresses _addresses;
+
+  /// La tarifa del delivery de la tienda: el estimado del envío.
+  final DeliveryRates _rates;
   final DateTime Function() _now;
 
   /// Cuántos códigos se prueban antes de rendirse: con mil millones
@@ -118,6 +126,11 @@ class OrdersService {
   /// manda [deliveryAddress] en texto. Sin ninguna, 400 "Agrega una dirección
   /// de entrega". Con recojo en tienda no lleva dirección y se le genera su
   /// código, único en la tabla.
+  ///
+  /// Con una dirección guardada, el envío queda por calcular (`toQuote`)
+  /// con el estimado de la tarifa ([estimateDelivery]) y la distancia, si se
+  /// saben; el total todavía no lo suma. Con recojo o con la dirección en
+  /// texto, sin envío (`notNeeded`).
   ///
   /// Cobra con las promociones vigentes que [shopper] puede usar
   /// (`PromotionPricing.price`: se acumulan, con regalos a S/ 0). Si el
@@ -356,6 +369,15 @@ class OrdersService {
       final rewardDiscount = applied?.discountCents ?? 0;
       final rewardGift = applied?.giftLine;
       final lines = [...cart.lines, ?rewardGift];
+      // El envío: solo a domicilio con una dirección guardada.
+      final delivery = address == null
+          ? null
+          : estimateDelivery(
+              await _rates.current(session, transaction: transaction),
+              latitude: address.latitude,
+              longitude: address.longitude,
+              productsCents: cart.totalCents - rewardDiscount,
+            );
 
       final order = await Order.db.insertRow(
         session,
@@ -375,6 +397,11 @@ class OrdersService {
           deliveryReference: address?.reference,
           deliveryLatitude: address?.latitude,
           deliveryLongitude: address?.longitude,
+          deliveryFeeStatus: delivery == null
+              ? DeliveryFeeStatus.notNeeded
+              : DeliveryFeeStatus.toQuote,
+          deliveryFeeEstimateCents: delivery?.estimateCents,
+          deliveryDistanceMeters: delivery?.distanceMeters,
           pickupCode: fulfillmentType == FulfillmentType.pickup
               ? await _freeCode(session, transaction, (o) => o.pickupCode)
               : null,
@@ -447,12 +474,17 @@ class OrdersService {
   /// Con cuenta, también sus vales que sirven para el carrito; con
   /// [voucherId], aplica ese (si no sirve, el porqué va en los avisos). Los
   /// puntos se estiman sobre lo que se pagaría, con el vale.
+  ///
+  /// Con cuenta, también el estimado del envío a la dirección [addressId]
+  /// (sin ella, a su principal). Sin cuenta, sin direcciones o con una que
+  /// ya no es suya, no se sabe.
   Future<OrderQuote> quote(
     Session session, {
     required Shopper shopper,
     UuidValue? customerId,
     required List<({UuidValue productId, int quantity})> lines,
     UuidValue? voucherId,
+    UuidValue? addressId,
   }) async {
     final quantities = <UuidValue, int>{};
     for (final line in lines) {
@@ -534,11 +566,18 @@ class OrdersService {
       lines: [...priced.lines, ?applied?.giftLine],
       notices: priceNotices,
     );
+    final productsCents = cart.totalCents - (applied?.discountCents ?? 0);
     return (
       cart: cart,
       products: products,
       vouchers: usable,
       voucher: applied,
+      delivery: await _quoteDelivery(
+        session,
+        customerId: customerId,
+        addressId: addressId,
+        productsCents: productsCents,
+      ),
       pointsEstimate: await _events.estimatePoints(
         session,
         customerId: customerId,
@@ -552,9 +591,37 @@ class OrdersService {
               isGift: line.isGift,
             ),
         ],
-        totalCents: cart.totalCents - (applied?.discountCents ?? 0),
+        totalCents: productsCents,
         placedAt: _now().toUtc(),
       ),
+    );
+  }
+
+  /// El estimado del envío de la cotización (ver [quote]).
+  Future<DeliveryEstimate> _quoteDelivery(
+    Session session, {
+    required UuidValue? customerId,
+    required UuidValue? addressId,
+    required int productsCents,
+  }) async {
+    if (customerId == null) return unknownDeliveryEstimate;
+    final DeliveryAddress? address;
+    try {
+      address = await _addresses.find(
+        session,
+        customerId: customerId,
+        addressId: addressId,
+      );
+    } on ApiException {
+      // Una dirección que ya no existe: la cotización no falla por eso.
+      return unknownDeliveryEstimate;
+    }
+    if (address == null) return unknownDeliveryEstimate;
+    return estimateDelivery(
+      await _rates.current(session),
+      latitude: address.latitude,
+      longitude: address.longitude,
+      productsCents: productsCents,
     );
   }
 

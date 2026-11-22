@@ -12,6 +12,7 @@ import '../common/pagination.dart';
 import '../common/shopper.dart';
 import '../generated/protocol.dart';
 import '../promotions/promotion_engine.dart';
+import 'delivery_estimate.dart';
 import 'orders_service.dart';
 import 'states/order_states.dart';
 import 'voucher_benefits.dart';
@@ -146,7 +147,7 @@ List<RouteEntry> ordersRoutes(
       ApiRoute(Method.post, (session, request) async {
         final body = InputReader.body(
           await readJsonBody(request),
-          allowed: const {'items', 'voucherId'},
+          allowed: const {'items', 'voucherId', 'addressId'},
         );
         final items = body.objects(
           'items',
@@ -162,6 +163,7 @@ List<RouteEntry> ordersRoutes(
             ),
         ];
         final voucherId = body.uuid('voucherId', required: false);
+        final addressId = body.uuid('addressId', required: false);
         body.check();
 
         final identity = await optionalIdentity(guards.verifier, request);
@@ -178,6 +180,7 @@ List<RouteEntry> ordersRoutes(
           :pointsEstimate,
           :vouchers,
           :voucher,
+          :delivery,
         ) = await orders.quote(
           session,
           shopper: await shoppers.resolve(session, identity),
@@ -187,6 +190,7 @@ List<RouteEntry> ordersRoutes(
               (productId: line.productId!, quantity: line.quantity!),
           ],
           voucherId: customer == null ? null : voucherId,
+          addressId: customer == null ? null : addressId,
         );
         final rewardDiscount = voucher?.discountCents ?? 0;
         return jsonResponse(200, {
@@ -214,6 +218,9 @@ List<RouteEntry> ordersRoutes(
           'notices': cart.notices,
           // Los puntos de recompensas que daría al entregarse (0 sin cuenta).
           'pointsEstimate': pointsEstimate,
+          // El envío a la dirección (addressId o la principal): no va en el
+          // total.
+          'delivery': deliveryEstimateJson(delivery),
         });
       }),
     ),
@@ -550,3 +557,17 @@ Map<String, Object?> adminOrderJson(
         : null,
   };
 }
+
+/// El estimado del envío como lo lee la app: el monto en texto y la
+/// distancia en km con un decimal; null lo que no se sabe.
+Map<String, Object?> deliveryEstimateJson(DeliveryEstimate estimate) => {
+  'estimate': switch (estimate.estimateCents) {
+    final cents? => formatMoney(cents),
+    null => null,
+  },
+  'distanceKm': switch (estimate.distanceMeters) {
+    final meters? => (meters / 100).round() / 10,
+    null => null,
+  },
+  'outsideZone': estimate.outsideZone,
+};

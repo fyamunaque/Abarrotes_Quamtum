@@ -65,7 +65,8 @@ class RewardsOrderEvents implements OrderEvents {
       settings,
       customerId: order.customerId,
       lines: lines,
-      totalCents: order.totalCents,
+      // Sin el envío: no da puntos.
+      totalCents: order.totalCents - order.deliveryFeeCents,
       at: order.createdAt,
       transaction: transaction,
     );

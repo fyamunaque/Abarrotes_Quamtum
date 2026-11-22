@@ -220,7 +220,7 @@ abstract class Order
 
   /// El envío acordado (solo a domicilio, con una dirección guardada): en
   /// qué está y el costo vigente (la última propuesta; el aceptado, al
-  /// aceptarse). Va aparte de totalCents.
+  /// aceptarse). Al aceptarse se suma a totalCents; antes, no.
   _inv9o69z.DeliveryFeeStatus deliveryFeeStatus;
 
   int deliveryFeeCents;

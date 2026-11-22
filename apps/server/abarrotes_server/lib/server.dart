@@ -52,6 +52,7 @@ import 'src/stats/providers/sales_report_provider.dart';
 import 'src/stats/providers/top_products_report_provider.dart';
 import 'src/stats/stats_routes.dart';
 import 'src/store/store_routes.dart';
+import 'src/store/store_delivery_rates.dart';
 import 'src/store/store_settings_service.dart';
 import 'src/users/address_book_delivery.dart';
 import 'src/users/users_routes.dart';
@@ -164,6 +165,8 @@ void run(List<String> args) async {
         vouchers: DbVoucherBenefits(ledger: ledger),
         // La dirección guardada que el cliente elige al pedir.
         addresses: const AddressBookDelivery(),
+        // La tarifa del delivery de la tienda, para el estimado del envío.
+        rates: const StoreDeliveryRates(),
       ),
       guards,
       shoppers: shoppers,

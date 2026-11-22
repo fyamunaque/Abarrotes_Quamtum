@@ -223,7 +223,7 @@ abstract class Order
 
   /// El envío acordado (solo a domicilio, con una dirección guardada): en
   /// qué está y el costo vigente (la última propuesta; el aceptado, al
-  /// aceptarse). Va aparte de totalCents.
+  /// aceptarse). Al aceptarse se suma a totalCents; antes, no.
   _inv9o69z.DeliveryFeeStatus deliveryFeeStatus;
 
   int deliveryFeeCents;
@@ -942,7 +942,7 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
 
   /// El envío acordado (solo a domicilio, con una dirección guardada): en
   /// qué está y el costo vigente (la última propuesta; el aceptado, al
-  /// aceptarse). Va aparte de totalCents.
+  /// aceptarse). Al aceptarse se suma a totalCents; antes, no.
   late final _is.ColumnEnum<_inv9o69z.DeliveryFeeStatus> deliveryFeeStatus;
 
   late final _is.ColumnInt deliveryFeeCents;
