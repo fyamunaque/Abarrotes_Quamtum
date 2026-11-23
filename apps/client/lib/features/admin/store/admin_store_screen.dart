@@ -7,8 +7,10 @@ import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
 import '../shared/panel_note.dart';
+import '../../../banners/store_link.dart';
 import 'delivery_rates_section.dart';
 import 'store_location_section.dart';
+import 'store_notice_section.dart';
 
 /// Los datos de la tienda que ven los clientes al elegir recoger en tienda y
 /// en sus pedidos de recojo (solo con `store.manage`, ver route_guard.dart).
@@ -88,6 +90,10 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
     },
   );
   late final _rates = DeliveryRatesControllers.of(widget.store);
+  late final _noticeText = TextEditingController(
+    text: widget.store.notice?.text,
+  );
+  late StoreLink? _noticeTarget = widget.store.notice?.target;
   bool _busy = false;
   String? _error;
 
@@ -105,6 +111,7 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
       controller.dispose();
     }
     _rates.dispose();
+    _noticeText.dispose();
     super.dispose();
   }
 
@@ -152,6 +159,9 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
               deliveryRoadFactorPercent: rates.roadFactorPercent,
               deliveryZoneKm: rates.zoneKm,
               freeDeliveryFromCents: rates.freeFromCents,
+              notice: _noticeText.text.trim().isEmpty
+                  ? null
+                  : (text: _noticeText.text.trim(), target: _noticeTarget),
             ),
           );
       // La tienda y el carrito ven los datos nuevos.
@@ -273,6 +283,13 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
                   ),
                   const Divider(height: 40),
                   DeliveryRatesSection(controllers: _rates, enabled: !_busy),
+                  const Divider(height: 40),
+                  StoreNoticeSection(
+                    text: _noticeText,
+                    target: _noticeTarget,
+                    onTargetChanged: (target) => _noticeTarget = target,
+                    enabled: !_busy,
+                  ),
                   const SizedBox(height: 24),
                   if (_error case final error?) ...[
                     FormError(error),

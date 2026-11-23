@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:neils/banners/store_link.dart';
 import 'package:neils/common/api_client.dart';
 import 'package:neils/store/store_repository.dart';
 import 'package:neils/store/store_settings.dart';
@@ -96,6 +97,8 @@ void main() {
         'deliveryRoadFactorPercent': 130,
         'deliveryZoneKm': null,
         'freeDeliveryFrom': null,
+        // Sin aviso, se quita.
+        'notice': null,
       });
       expect(saved.phone, '987654321');
     },
@@ -155,6 +158,44 @@ void main() {
     expect((store.deliveryBaseCents, store.deliveryPerKmCents), (0, 0));
     expect(store.deliveryRoadFactorPercent, 130);
     expect((store.deliveryZoneKm, store.freeDeliveryFromCents), (null, null));
+  });
+
+  test('el aviso de arriba, de ida y vuelta', () async {
+    final store = await repository({
+      'name': "Neil's",
+      'address': 'Av. Arequipa 1234',
+      'notice': {
+        'text': 'Usa el código VERANO-10',
+        'target': {'type': 'promotions', 'id': null, 'search': null},
+      },
+    }).settings();
+    expect(store.notice, (
+      text: 'Usa el código VERANO-10',
+      target: const StoreLink(StoreLinkType.promotions),
+    ));
+
+    await repository({'name': "Neil's", 'address': 'Av. Arequipa 1234'}).update(
+      const StoreSettings(
+        name: "Neil's",
+        address: 'Av. Arequipa 1234',
+        notice: (
+          text: 'Quesos frescos',
+          target: StoreLink(StoreLinkType.search, search: 'queso'),
+        ),
+      ),
+    );
+    final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+    expect(body['notice'], {
+      'text': 'Quesos frescos',
+      'target': {'type': 'search', 'search': 'queso'},
+    });
+
+    // Un servidor anterior, sin aviso.
+    final old = await repository({
+      'name': "Neil's",
+      'address': 'Av. Arequipa 1234',
+    }).settings();
+    expect(old.notice, isNull);
   });
 
   test('una respuesta sin esa forma es un ApiFailure', () async {

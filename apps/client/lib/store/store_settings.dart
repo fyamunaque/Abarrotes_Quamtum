@@ -1,4 +1,8 @@
+import '../banners/store_link.dart';
 import '../common/money.dart';
+
+/// El aviso de arriba de la tienda: el texto y, si tiene, a dónde lleva.
+typedef StoreNotice = ({String text, StoreLink? target});
 
 /// Los datos de la tienda, como los manda `GET /store` (apps/server): dónde
 /// y cuándo se recogen los pedidos, dónde está y su tarifa de delivery.
@@ -17,6 +21,7 @@ class StoreSettings {
     this.deliveryRoadFactorPercent = 130,
     this.deliveryZoneKm,
     this.freeDeliveryFromCents,
+    this.notice,
   });
 
   factory StoreSettings.fromJson(Object? json) => switch (json) {
@@ -45,6 +50,17 @@ class StoreSettings {
         deliveryZoneKm: (map['deliveryZoneKm'] as num?)?.toDouble(),
         freeDeliveryFromCents: switch (map['freeDeliveryFrom']) {
           final String amount => parseCents(amount),
+          _ => null,
+        },
+        // Sin el campo (un servidor anterior), sin aviso.
+        notice: switch (map['notice']) {
+          {'text': final String text} && final Map<Object?, Object?> notice => (
+            text: text,
+            target: switch (notice['target']) {
+              null => null,
+              final target => StoreLink.fromJson(target),
+            },
+          ),
           _ => null,
         },
       ),
@@ -85,4 +101,7 @@ class StoreSettings {
 
   /// Desde este monto, el estimado es gratis; null nunca.
   final int? freeDeliveryFromCents;
+
+  /// El aviso de arriba de la tienda, o null.
+  final StoreNotice? notice;
 }
