@@ -10,6 +10,7 @@ import '../../shared/date_format.dart';
 import '../../shared/error_message.dart';
 import '../shared/admin_page.dart';
 import '../shared/panel_tabs.dart';
+import 'banner_form.dart';
 import 'banner_thumbnail.dart';
 import 'promotions_tabs.dart';
 import 'store_link_label.dart';
@@ -27,8 +28,7 @@ class AdminBannersScreen extends ConsumerWidget {
       title: 'Promociones',
       actions: [
         FilledButton.icon(
-          // El formulario llega con la Tarea 7.
-          onPressed: null,
+          onPressed: () => openBannerForm(context),
           icon: const Icon(Icons.add),
           label: const Text('Nuevo banner'),
         ),
@@ -68,6 +68,15 @@ class AdminBannersScreen extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Abre el formulario (de [banner] o de uno nuevo) y, al guardar, lo avisa.
+Future<void> openBannerForm(BuildContext context, {StoreBanner? banner}) async {
+  final message = await showBannerForm(context, banner: banner);
+  if (message == null || !context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// El título del lugar ("Carrusel", "Intermedio") y sus banners en orden.
@@ -249,6 +258,11 @@ class _BannerRow extends StatelessWidget {
           tooltip: 'Bajar ${banner.name}',
           icon: const Icon(Icons.arrow_downward),
           onPressed: onDown,
+        ),
+        IconButton(
+          tooltip: 'Editar ${banner.name}',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => openBannerForm(context, banner: banner),
         ),
         IconButton(
           tooltip: 'Borrar ${banner.name}',
