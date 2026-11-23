@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../router/routes.dart';
 import '../shared/panel_tabs.dart';
 
-/// Las dos vistas de Promociones: las promociones y los códigos que las dan.
+/// Las vistas de Promociones: las promociones, los códigos que las dan y los
+/// banners de la portada.
 const promotionsTabs = <PanelTab>[
   (
     label: 'Promociones',
@@ -14,5 +15,10 @@ const promotionsTabs = <PanelTab>[
     label: 'Códigos',
     icon: Icons.confirmation_number_outlined,
     path: Routes.adminPromoCodes,
+  ),
+  (
+    label: 'Banners',
+    icon: Icons.view_carousel_outlined,
+    path: Routes.adminBanners,
   ),
 ];
