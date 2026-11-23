@@ -4,13 +4,16 @@ import '../auth/guards.dart';
 import '../common/api_route.dart';
 import '../common/http_json.dart';
 import '../common/input_reader.dart';
+import '../common/photos.dart';
 import '../generated/protocol.dart';
+import 'banner_images.dart';
 import 'banner_rules.dart';
 import 'banners_service.dart';
 import 'store_link_targets.dart';
 
-/// Los banners de la portada en el panel (con `promotions.manage`): la
-/// lista, crear, editar, ordenar y borrar.
+/// Los banners de la portada: en el panel (con `promotions.manage`), la
+/// lista, crear, editar, ordenar, sus imágenes y borrar; para la tienda (sin
+/// cuenta), los vigentes y sus imágenes.
 List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
   Route manage(Method method, ApiHandler handler) => guards.require(
     Permission.promotionsManage,
@@ -50,7 +53,81 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
     };
   }
 
+  BannerVariant variantOf(Request request) =>
+      BannerVariant.values.asNameMap()[request.rawPathParameters[#variant]] ??
+      (throw const ApiException.badRequest('variant es desktop o phone'));
+
   return [
+    (
+      '/banners/active',
+      // Pública: los que la tienda muestra hoy, en orden.
+      ApiRoute(Method.get, (session, request) async {
+        InputReader.query(request, allowed: const {}).check();
+        return jsonResponse(200, {
+          'data': [
+            for (final banner in await banners.active(session))
+              bannerPublicJson(banner),
+          ],
+        });
+      }),
+    ),
+    (
+      '${BannerImages.urlPrefix}:bannerId/:file',
+      // Pública, como las fotos de categorías. Cada imagen subida tiene un
+      // nombre nuevo: el navegador la guarda en caché para siempre.
+      ApiRoute(Method.get, (session, request) async {
+        final image = await banners.image(
+          session,
+          request.rawPathParameters[#bannerId] ?? '',
+          request.rawPathParameters[#file] ?? '',
+        );
+        if (image == null) {
+          throw const ApiException(404, 'Imagen no encontrada');
+        }
+        return Response.ok(
+          body: Body.fromData(image, mimeType: MimeType.parse('image/jpeg')),
+          headers: Headers.build((headers) {
+            headers['Cache-Control'] = const [
+              'public, max-age=31536000, immutable',
+            ];
+          }),
+        );
+      }),
+    ),
+    (
+      '/banners/:id/image/:variant',
+      // La imagen (desktop o phone), tal cual (sin JSON): JPEG, PNG o WebP.
+      // Se guarda procesada y reemplaza a la que tenía.
+      manage(Method.put, (session, request) async {
+        final id = idParam(request);
+        final variant = variantOf(request);
+        final jpeg = banners.processImage(
+          await readPhotoBody(request),
+          variant,
+        );
+        final banner = await banners.setImage(
+          session,
+          id,
+          variant,
+          jpeg,
+          by: request.currentUser,
+        );
+        return withState(session, banner);
+      }),
+    ),
+    (
+      '/banners/:id/image/:variant',
+      // Sin la de escritorio, queda apagado.
+      manage(Method.delete, (session, request) async {
+        final banner = await banners.removeImage(
+          session,
+          idParam(request),
+          variantOf(request),
+          by: request.currentUser,
+        );
+        return withState(session, banner);
+      }),
+    ),
     (
       '/banners',
       manage(Method.get, (session, request) async {
@@ -200,4 +277,18 @@ Map<String, Object?> bannerJson(
   'position': banner.position,
   'status': bannerStatus(banner, now).name,
   'targetMissing': targetMissing,
+};
+
+/// Un banner como lo lee la tienda: sin su estado ni sus días.
+Map<String, Object?> bannerPublicJson(StoreBanner banner) => {
+  'id': banner.id.toString(),
+  'name': banner.name,
+  'placement': banner.placement.name,
+  'desktopImage': banner.desktopImageUrl,
+  'phoneImage': banner.phoneImageUrl,
+  'target': storeLinkJson(
+    banner.targetType,
+    banner.targetId,
+    banner.targetSearch,
+  ),
 };

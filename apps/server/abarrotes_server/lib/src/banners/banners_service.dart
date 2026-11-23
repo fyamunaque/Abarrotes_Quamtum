@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:serverpod/serverpod.dart';
 
 import '../common/http_json.dart';
 import '../generated/protocol.dart';
+import 'banner_images.dart';
 import 'banner_rules.dart';
 import 'store_link_targets.dart';
 
@@ -28,16 +31,20 @@ typedef BannerEdit = ({
   bool? active,
 });
 
-/// Los banners de la portada: crearlos, editarlos, ordenarlos y borrarlos
-/// (con `promotions.manage`). Un banner nace apagado y al final de su lugar;
-/// se prende recién con su imagen de escritorio.
+/// Los banners de la portada: crearlos, editarlos, ordenarlos, subir sus
+/// imágenes y borrarlos (con `promotions.manage`), y los vigentes para la
+/// tienda. Un banner nace apagado y al final de su lugar; se prende recién
+/// con su imagen de escritorio.
 class BannersService {
   BannersService({
     this._targets = const NoStoreLinkTargets(),
+    BannerImages? images,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : _images = images ?? BannerImages(),
+       _now = now ?? DateTime.now;
 
   final StoreLinkTargets _targets;
+  final BannerImages _images;
   final DateTime Function() _now;
 
   DateTime get now => _now().toUtc();
@@ -148,12 +155,122 @@ class BannersService {
     });
   }
 
+  /// Lo borra, con sus imágenes.
   Future<void> delete(Session session, UuidValue id) async {
-    await session.db.transaction((transaction) async {
+    final banner = await session.db.transaction((transaction) async {
       final banner = await _locked(session, id, transaction);
       await StoreBanner.db.deleteRow(session, banner, transaction: transaction);
+      return banner;
     });
+    await _images.delete(session, banner.desktopImageUrl);
+    await _images.delete(session, banner.phoneImageUrl);
   }
+
+  /// Los que la tienda muestra hoy: prendidos, dentro de sus días, con
+  /// imagen de escritorio y con un destino que existe; el carrusel primero y
+  /// cada lugar en su orden.
+  Future<List<StoreBanner>> active(Session session) async {
+    final now = this.now;
+    final live = await StoreBanner.db.find(
+      session,
+      where: (banner) =>
+          banner.active.equals(true) &
+          banner.desktopImageUrl.notEquals(null) &
+          (banner.startDate.equals(null) | (banner.startDate <= now)) &
+          (banner.endDate.equals(null) | (banner.endDate > now)),
+      orderByList: (banner) => [
+        banner.placement.asc(),
+        banner.position.asc(),
+        banner.createdAt.asc(),
+      ],
+    );
+    final missing = await missingTargets(session, live);
+    return [
+      for (final banner in live)
+        if (!missing.contains(banner.id)) banner,
+    ];
+  }
+
+  /// La imagen lista para guardar, según su variante.
+  Uint8List processImage(Uint8List bytes, BannerVariant variant) =>
+      _images.process(bytes, variant);
+
+  /// Le pone [jpeg] (ya procesada) como su imagen [variant], en lugar de la
+  /// que tenía (que se borra). No lo prende.
+  Future<StoreBanner> setImage(
+    Session session,
+    UuidValue id,
+    BannerVariant variant,
+    Uint8List jpeg, {
+    required User by,
+  }) async {
+    final url = await _images.store(session, id, jpeg);
+    try {
+      final (updated, old) = await session.db.transaction((transaction) async {
+        final current = await _locked(session, id, transaction);
+        final old = _urlOf(current, variant);
+        final updated = await StoreBanner.db.updateRow(
+          session,
+          _withUrl(current, variant, url).copyWith(
+            updatedAt: now,
+            updatedByUserId: by.id,
+          ),
+          transaction: transaction,
+        );
+        return (updated, old);
+      });
+      await _images.delete(session, old);
+      return updated;
+    } catch (_) {
+      await _images.delete(session, url);
+      rethrow;
+    }
+  }
+
+  /// Le quita su imagen [variant] (y la borra). Sin la de escritorio, queda
+  /// apagado.
+  Future<StoreBanner> removeImage(
+    Session session,
+    UuidValue id,
+    BannerVariant variant, {
+    required User by,
+  }) async {
+    final (updated, old) = await session.db.transaction((transaction) async {
+      final current = await _locked(session, id, transaction);
+      final old = _urlOf(current, variant);
+      final updated = await StoreBanner.db.updateRow(
+        session,
+        _withUrl(current, variant, null).copyWith(
+          active: variant == BannerVariant.desktop ? false : current.active,
+          updatedAt: now,
+          updatedByUserId: by.id,
+        ),
+        transaction: transaction,
+      );
+      return (updated, old);
+    });
+    await _images.delete(session, old);
+    return updated;
+  }
+
+  /// La imagen subida [file] del banner [bannerId] (JPEG), o null.
+  Future<Uint8List?> image(Session session, String bannerId, String file) =>
+      _images.read(session, bannerId, file);
+
+  String? _urlOf(StoreBanner banner, BannerVariant variant) =>
+      switch (variant) {
+        BannerVariant.desktop => banner.desktopImageUrl,
+        BannerVariant.phone => banner.phoneImageUrl,
+      };
+
+  StoreBanner _withUrl(
+    StoreBanner banner,
+    BannerVariant variant,
+    String? url,
+  ) => switch (variant) {
+    BannerVariant.desktop => banner.copyWith(desktopImageUrl: url),
+    BannerVariant.phone => banner.copyWith(phoneImageUrl: url),
+  };
 
   /// Ordena los banners de [placement] como [ids], que tienen que ser
   /// exactamente los de ese lugar, cada uno una vez. Bloquea las filas de ese

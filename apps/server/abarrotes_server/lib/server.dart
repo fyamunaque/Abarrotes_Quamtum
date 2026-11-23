@@ -21,6 +21,7 @@ import 'src/orders/orders_routes.dart';
 import 'src/orders/orders_service.dart';
 import 'src/orders/push_delivery_fee_notifier.dart';
 import 'src/orders/push_order_status_notifier.dart';
+import 'src/products/catalog_link_targets.dart';
 import 'src/products/products_routes.dart';
 import 'src/products/products_service.dart';
 import 'src/staff/audit_log_repository.dart';
@@ -185,7 +186,11 @@ void run(List<String> args) async {
     ),
     ...vipRoutes(vips, guards),
     // Los banners de la portada (con promotions.manage).
-    ...bannersRoutes(BannersService(), guards),
+    ...bannersRoutes(
+      // El destino de cada banner se revisa contra el catálogo.
+      BannersService(targets: const CatalogLinkTargets()),
+      guards,
+    ),
     ...rewardsRoutes(
       RewardsService(ledger: ledger, vips: vips),
       guards,

@@ -192,6 +192,11 @@ void main() {
       'PATCH /banners/:id': 'promotions.manage',
       'DELETE /banners/:id': 'promotions.manage',
       'POST /banners/reorder': 'promotions.manage',
+      'PUT /banners/:id/image/:variant': 'promotions.manage',
+      'DELETE /banners/:id/image/:variant': 'promotions.manage',
+      // La portada los lee sin cuenta, y sus imágenes también.
+      'GET /banners/active': 'pública',
+      'GET /images/banners/:bannerId/:file': 'pública',
       // El envío: la tienda propone y acepta una contrapropuesta; el dueño
       // del pedido acepta, negocia o rechaza (el servicio revisa que sea
       // suyo).
