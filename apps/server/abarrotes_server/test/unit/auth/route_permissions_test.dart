@@ -5,6 +5,8 @@ import 'package:abarrotes_server/src/common/api_route.dart';
 import 'package:abarrotes_server/src/inventory/inventory_routes.dart';
 import 'package:abarrotes_server/src/inventory/inventory_service.dart';
 import 'package:abarrotes_server/src/inventory/stock_alerts.dart';
+import 'package:abarrotes_server/src/orders/delivery_fee_routes.dart';
+import 'package:abarrotes_server/src/orders/delivery_fee_service.dart';
 import 'package:abarrotes_server/src/orders/orders_routes.dart';
 import 'package:abarrotes_server/src/orders/orders_service.dart';
 import 'package:abarrotes_server/src/products/products_routes.dart';
@@ -84,6 +86,10 @@ void main() {
         OrdersService(pricing: testPromotions()),
         guards,
         shoppers: testShoppers,
+      ),
+      ...deliveryFeeRoutes(
+        DeliveryFeeService(orders: OrdersService(pricing: testPromotions())),
+        guards,
       ),
       ...vipRoutes(const VipService(), guards),
       ...staffRoutes(
@@ -177,6 +183,14 @@ void main() {
       'GET /orders/mine': 'cuenta',
       'GET /orders': 'orders.view',
       'PATCH /orders/:id/status': 'orders.updateStatus',
+      // El envío: la tienda propone y acepta una contrapropuesta; el dueño
+      // del pedido acepta, negocia o rechaza (el servicio revisa que sea
+      // suyo).
+      'POST /orders/:id/delivery-fee': 'orders.updateStatus',
+      'POST /orders/:id/delivery-fee/accept-counter': 'orders.updateStatus',
+      'POST /orders/:id/delivery-fee/accept': 'cuenta',
+      'POST /orders/:id/delivery-fee/counter': 'cuenta',
+      'POST /orders/:id/delivery-fee/reject': 'cuenta',
       'GET /vip-customers': 'vip.view',
       'POST /vip-customers': 'vip.manage',
       'DELETE /vip-customers/:id': 'vip.manage',

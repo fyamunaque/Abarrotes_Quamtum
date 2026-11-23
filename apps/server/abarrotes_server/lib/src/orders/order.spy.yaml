@@ -28,8 +28,8 @@ fields:
   deliveryLatitude: double?
   deliveryLongitude: double?
   ### El envío acordado (solo a domicilio, con una dirección guardada): en
-  ### qué está y el costo vigente (la última propuesta; el aceptado, al
-  ### aceptarse). Al aceptarse se suma a totalCents; antes, no.
+  ### qué está y el costo vigente (la última propuesta de la tienda; al
+  ### aceptarse, el aceptado, que se suma a totalCents; antes, no).
   deliveryFeeStatus: DeliveryFeeStatus, default=notNeeded
   deliveryFeeCents: int, default=0
   ### El estimado con la tarifa por km al hacer el pedido (lo que vio el

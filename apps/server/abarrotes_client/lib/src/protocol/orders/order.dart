@@ -219,8 +219,8 @@ abstract class Order
   double? deliveryLongitude;
 
   /// El envío acordado (solo a domicilio, con una dirección guardada): en
-  /// qué está y el costo vigente (la última propuesta; el aceptado, al
-  /// aceptarse). Al aceptarse se suma a totalCents; antes, no.
+  /// qué está y el costo vigente (la última propuesta de la tienda; al
+  /// aceptarse, el aceptado, que se suma a totalCents; antes, no).
   _inv9o69z.DeliveryFeeStatus deliveryFeeStatus;
 
   int deliveryFeeCents;

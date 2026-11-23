@@ -13,8 +13,11 @@ import 'src/generated/serverpod.dart';
 import 'src/inventory/inventory_routes.dart';
 import 'src/inventory/inventory_service.dart';
 import 'src/inventory/stock_alerts.dart';
+import 'src/orders/delivery_fee_routes.dart';
+import 'src/orders/delivery_fee_service.dart';
 import 'src/orders/orders_routes.dart';
 import 'src/orders/orders_service.dart';
+import 'src/orders/push_delivery_fee_notifier.dart';
 import 'src/orders/push_order_status_notifier.dart';
 import 'src/products/products_routes.dart';
 import 'src/products/products_service.dart';
@@ -119,6 +122,24 @@ void run(List<String> args) async {
     codeBenefits: DbCodeBenefits(),
   );
 
+  final orders = OrdersService(
+    pricing: promotions,
+    // Cada cambio de estado se avisa por push al cliente.
+    notifier: PushOrderStatusNotifier(sender: push, run: pod.withSession),
+    // Un pedido entregado da puntos de recompensas.
+    events: RewardsOrderEvents(
+      ledger: ledger,
+      vips: vips,
+      push: RewardsPush(sender: push, run: pod.withSession),
+    ),
+    // Los vales de recompensas en el carrito y al pedir.
+    vouchers: DbVoucherBenefits(ledger: ledger),
+    // La dirección guardada que el cliente elige al pedir.
+    addresses: const AddressBookDelivery(),
+    // La tarifa del delivery de la tienda, para el estimado del envío.
+    rates: const StoreDeliveryRates(),
+  );
+
   // CORS para la app Flutter web, que corre en otro origen. En `/` envuelve a
   // los middlewares de cada dominio (p. ej. el de Firebase en `/users`).
   pod.webServer.addMiddleware(
@@ -150,26 +171,15 @@ void run(List<String> args) async {
     ...promotionsRoutes(promotions, guards, shoppers: shoppers),
     ...promoCodesRoutes(PromoCodesService(), guards, shoppers: shoppers),
     ...inventoryRoutes(const InventoryService(), stockAlerts, guards),
-    ...ordersRoutes(
-      OrdersService(
-        pricing: promotions,
-        // Cada cambio de estado se avisa por push al cliente.
-        notifier: PushOrderStatusNotifier(sender: push, run: pod.withSession),
-        // Un pedido entregado da puntos de recompensas.
-        events: RewardsOrderEvents(
-          ledger: ledger,
-          vips: vips,
-          push: RewardsPush(sender: push, run: pod.withSession),
-        ),
-        // Los vales de recompensas en el carrito y al pedir.
-        vouchers: DbVoucherBenefits(ledger: ledger),
-        // La dirección guardada que el cliente elige al pedir.
-        addresses: const AddressBookDelivery(),
-        // La tarifa del delivery de la tienda, para el estimado del envío.
-        rates: const StoreDeliveryRates(),
+    ...ordersRoutes(orders, guards, shoppers: shoppers),
+    // El envío acordado: la tienda propone y el cliente responde; los avisos
+    // van por push como los de estado.
+    ...deliveryFeeRoutes(
+      DeliveryFeeService(
+        orders: orders,
+        notifier: PushDeliveryFeeNotifier(sender: push, run: pod.withSession),
       ),
       guards,
-      shoppers: shoppers,
     ),
     ...vipRoutes(vips, guards),
     ...rewardsRoutes(

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // El modelo Order choca con la clase Order (orderBy) de Serverpod.
 import 'package:serverpod/serverpod.dart' hide Order;
 
@@ -13,6 +15,7 @@ import '../common/shopper.dart';
 import '../generated/protocol.dart';
 import '../promotions/promotion_engine.dart';
 import 'delivery_estimate.dart';
+import 'delivery_fee_service.dart';
 import 'orders_service.dart';
 import 'states/order_states.dart';
 import 'voucher_benefits.dart';
@@ -32,11 +35,7 @@ List<RouteEntry> ordersRoutes(
   Route requires(Permission permission, Method method, ApiHandler handler) =>
       guards.require(permission, ApiRoute(method, handler));
   Map<String, Object?> panelJson(Request request, Order order) =>
-      adminOrderJson(
-        order,
-        withCustomer: request.staffAccess.can(Permission.customersView),
-        withPickupCode: request.staffAccess.can(Permission.ordersView),
-      );
+      panelOrderJson(request, order);
 
   return [
     (
@@ -342,6 +341,7 @@ List<RouteEntry> ordersRoutes(
             'pickupCode',
             'deliveryCode',
             'withoutCodeReason',
+            'cancelReason',
           },
         );
         final status = body.oneOf('status', OrderStatus.values);
@@ -363,6 +363,19 @@ List<RouteEntry> ordersRoutes(
         if (withoutCodeReason != null && withoutCodeReason.length < 5) {
           body.reject('Escribe por qué se entrega sin código');
         }
+        // cancelReason: al cancelar, por qué (opcional); lo ve el cliente.
+        final cancelReason = body.text(
+          'cancelReason',
+          maxLength: 200,
+          required: false,
+        );
+        if (cancelReason != null) {
+          if (cancelReason.length < 5) {
+            body.reject('cancelReason debe tener al menos 5 caracteres');
+          } else if (status != null && status != OrderStatus.cancelled) {
+            body.reject('cancelReason va solo al cancelar');
+          }
+        }
         body.check();
         if (withoutCodeReason != null &&
             !request.staffAccess.can(Permission.staffManage)) {
@@ -379,6 +392,7 @@ List<RouteEntry> ordersRoutes(
           by: request.currentUser,
           code: pickupCode ?? deliveryCode,
           withoutCodeReason: withoutCodeReason,
+          cancelReason: cancelReason,
         );
         return jsonResponse(200, panelJson(request, order));
       }),
@@ -399,6 +413,7 @@ Map<String, Object?> orderJson(
   bool withCodes = false,
   bool withPickupCode = false,
 }) {
+  final offers = order.deliveryFeeOffers ?? const <DeliveryFeeOffer>[];
   return {
     'id': order.id.toString(),
     'number': order.number,
@@ -422,6 +437,32 @@ Map<String, Object?> orderJson(
     'deliveryAddressLabel': order.deliveryAddressLabel,
     'deliveryDetails': order.deliveryDetails,
     'deliveryReference': order.deliveryReference,
+    // El envío acordado: en qué está, el costo vigente (la última propuesta
+    // de la tienda; el aceptado, ya sumado al total), el estimado que vio el
+    // cliente, el historial y cuántas contrapropuestas le quedan.
+    'deliveryFeeStatus': order.deliveryFeeStatus.name,
+    'deliveryFee': formatMoney(order.deliveryFeeCents),
+    'deliveryFeeEstimate': switch (order.deliveryFeeEstimateCents) {
+      final cents? => formatMoney(cents),
+      null => null,
+    },
+    'deliveryFeeOffers': [
+      for (final offer in offers)
+        {
+          'id': offer.id.toString(),
+          'fromCustomer': offer.fromCustomer,
+          'amount': formatMoney(offer.amountCents),
+          'comment': offer.comment,
+          'createdAt': offer.createdAt.toUtc().toIso8601String(),
+        },
+    ],
+    'counterOffersLeft': math.max(
+      0,
+      DeliveryFeeService.maxCounters -
+          offers.where((offer) => offer.fromCustomer).length,
+    ),
+    // Por qué se canceló, si quien lo canceló lo dijo.
+    'cancelReason': order.cancelReason,
     'pickupCode': withCodes || withPickupCode ? order.pickupCode : null,
     'deliveryCode': withCodes ? order.deliveryCode : null,
     // Para todos: si entregarlo pide el código (los pedidos de antes no lo
@@ -525,6 +566,16 @@ Map<String, Object?> priceChangeJson(PriceChange change) => {
 
 /// Como [orderJson] y, para el panel, quién lo hizo: sus datos de contacto
 /// solo [withCustomer] (`customers.view`); si no, `customer` va en null.
+/// El pedido como lo lee el panel, según los permisos de quien pide: los
+/// datos del cliente con `customers.view` y el código de recojo con
+/// `orders.view`.
+Map<String, Object?> panelOrderJson(Request request, Order order) =>
+    adminOrderJson(
+      order,
+      withCustomer: request.staffAccess.can(Permission.customersView),
+      withPickupCode: request.staffAccess.can(Permission.ordersView),
+    );
+
 Map<String, Object?> adminOrderJson(
   Order order, {
   required bool withCustomer,
@@ -544,6 +595,11 @@ Map<String, Object?> adminOrderJson(
         'longitude': longitude,
       },
       _ => null,
+    },
+    // Lo que calculó la tarifa al pedir, en km con un decimal.
+    'deliveryDistanceKm': switch (order.deliveryDistanceMeters) {
+      final meters? => (meters / 100).round() / 10,
+      null => null,
     },
     'customer': withCustomer
         ? {
