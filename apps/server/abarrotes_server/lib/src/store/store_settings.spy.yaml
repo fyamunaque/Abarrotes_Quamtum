@@ -31,6 +31,12 @@ fields:
   ### Desde este monto (lo que se paga por los productos) el estimado es
   ### gratis. Null: nunca.
   freeDeliveryFromCents: int?
+  ### El aviso de arriba de la tienda (opcional, hasta 120 caracteres) y a
+  ### dónde lleva, como los banners. Sin texto, no aparece.
+  noticeText: String?
+  noticeTargetType: StoreLinkType?
+  noticeTargetId: UuidValue?
+  noticeTargetSearch: String?
   updatedAt: DateTime, default=now
   ### Quién lo editó por última vez.
   updatedByUserId: UuidValue?

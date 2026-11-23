@@ -12,7 +12,10 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod_client/serverpod_client.dart' as _isc;
+import 'banners/banner_placement.dart' as _irrwx3hd;
+import 'banners/store_banner.dart' as _irvbp6fj;
 import 'categories/category.dart' as _iwxpkdmg;
+import 'common/store_link_type.dart' as _ikgd1kpf;
 import 'inventory/inventory_movement.dart' as _i976ojya;
 import 'inventory/movement_type.dart' as _i0rwgybl;
 import 'orders/delivery_fee_offer.dart' as _iay0gflk;
@@ -55,7 +58,10 @@ import 'users/customer_address.dart' as _i0mol2w5;
 import 'users/device_token.dart' as _ir35tcw0;
 import 'users/user.dart' as _ih6cb19o;
 import 'vip/vip_customer.dart' as _i4hmll1q;
+export 'banners/banner_placement.dart';
+export 'banners/store_banner.dart';
 export 'categories/category.dart';
+export 'common/store_link_type.dart';
 export 'inventory/inventory_movement.dart';
 export 'inventory/movement_type.dart';
 export 'orders/delivery_fee_offer.dart';
@@ -134,8 +140,17 @@ class Protocol extends _isc.SerializationManager {
       }
     }
 
+    if (t == _irrwx3hd.BannerPlacement) {
+      return _irrwx3hd.BannerPlacement.fromJson(data) as T;
+    }
+    if (t == _irvbp6fj.StoreBanner) {
+      return _irvbp6fj.StoreBanner.fromJson(data) as T;
+    }
     if (t == _iwxpkdmg.Category) {
       return _iwxpkdmg.Category.fromJson(data) as T;
+    }
+    if (t == _ikgd1kpf.StoreLinkType) {
+      return _ikgd1kpf.StoreLinkType.fromJson(data) as T;
     }
     if (t == _i976ojya.InventoryMovement) {
       return _i976ojya.InventoryMovement.fromJson(data) as T;
@@ -263,8 +278,19 @@ class Protocol extends _isc.SerializationManager {
     if (t == _i4hmll1q.VipCustomer) {
       return _i4hmll1q.VipCustomer.fromJson(data) as T;
     }
+    if (t == _isc.getType<_irrwx3hd.BannerPlacement?>()) {
+      return (data != null ? _irrwx3hd.BannerPlacement.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_irvbp6fj.StoreBanner?>()) {
+      return (data != null ? _irvbp6fj.StoreBanner.fromJson(data) : null) as T;
+    }
     if (t == _isc.getType<_iwxpkdmg.Category?>()) {
       return (data != null ? _iwxpkdmg.Category.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ikgd1kpf.StoreLinkType?>()) {
+      return (data != null ? _ikgd1kpf.StoreLinkType.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_i976ojya.InventoryMovement?>()) {
       return (data != null ? _i976ojya.InventoryMovement.fromJson(data) : null)
@@ -628,7 +654,10 @@ class Protocol extends _isc.SerializationManager {
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _irrwx3hd.BannerPlacement => 'BannerPlacement',
+      _irvbp6fj.StoreBanner => 'StoreBanner',
       _iwxpkdmg.Category => 'Category',
+      _ikgd1kpf.StoreLinkType => 'StoreLinkType',
       _i976ojya.InventoryMovement => 'InventoryMovement',
       _i0rwgybl.MovementType => 'MovementType',
       _iay0gflk.DeliveryFeeOffer => 'DeliveryFeeOffer',
@@ -685,8 +714,14 @@ class Protocol extends _isc.SerializationManager {
     }
 
     switch (data) {
+      case _irrwx3hd.BannerPlacement():
+        return 'BannerPlacement';
+      case _irvbp6fj.StoreBanner():
+        return 'StoreBanner';
       case _iwxpkdmg.Category():
         return 'Category';
+      case _ikgd1kpf.StoreLinkType():
+        return 'StoreLinkType';
       case _i976ojya.InventoryMovement():
         return 'InventoryMovement';
       case _i0rwgybl.MovementType():
@@ -781,8 +816,17 @@ class Protocol extends _isc.SerializationManager {
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'BannerPlacement') {
+      return deserialize<_irrwx3hd.BannerPlacement>(data['data']);
+    }
+    if (dataClassName == 'StoreBanner') {
+      return deserialize<_irvbp6fj.StoreBanner>(data['data']);
+    }
     if (dataClassName == 'Category') {
       return deserialize<_iwxpkdmg.Category>(data['data']);
+    }
+    if (dataClassName == 'StoreLinkType') {
+      return deserialize<_ikgd1kpf.StoreLinkType>(data['data']);
     }
     if (dataClassName == 'InventoryMovement') {
       return deserialize<_i976ojya.InventoryMovement>(data['data']);
