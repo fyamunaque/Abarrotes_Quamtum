@@ -28,6 +28,15 @@ class HttpStoreRepository implements StoreRepository {
       'pickupInstructions': settings.pickupInstructions,
       'latitude': settings.latitude,
       'longitude': settings.longitude,
+      // Los montos en soles; null quita la zona y el envío gratis.
+      'deliveryBase': settings.deliveryBaseCents / 100,
+      'deliveryPerKm': settings.deliveryPerKmCents / 100,
+      'deliveryRoadFactorPercent': settings.deliveryRoadFactorPercent,
+      'deliveryZoneKm': settings.deliveryZoneKm,
+      'freeDeliveryFrom': switch (settings.freeDeliveryFromCents) {
+        final cents? => cents / 100,
+        null => null,
+      },
     }, fallback: 'No se pudieron guardar los datos de la tienda.');
     return decodeResponse(() => StoreSettings.fromJson(json));
   }

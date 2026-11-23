@@ -1,5 +1,7 @@
+import '../common/money.dart';
+
 /// Los datos de la tienda, como los manda `GET /store` (apps/server): dónde
-/// y cuándo se recogen los pedidos.
+/// y cuándo se recogen los pedidos, dónde está y su tarifa de delivery.
 class StoreSettings {
   const StoreSettings({
     required this.name,
@@ -10,6 +12,11 @@ class StoreSettings {
     this.pickupInstructions,
     this.latitude,
     this.longitude,
+    this.deliveryBaseCents = 0,
+    this.deliveryPerKmCents = 0,
+    this.deliveryRoadFactorPercent = 130,
+    this.deliveryZoneKm,
+    this.freeDeliveryFromCents,
   });
 
   factory StoreSettings.fromJson(Object? json) => switch (json) {
@@ -24,6 +31,22 @@ class StoreSettings {
         pickupInstructions: map['pickupInstructions'] as String?,
         latitude: (map['latitude'] as num?)?.toDouble(),
         longitude: (map['longitude'] as num?)?.toDouble(),
+        // Sin los campos (un servidor anterior), sin tarifa.
+        deliveryBaseCents: switch (map['deliveryBase']) {
+          final String amount => parseCents(amount),
+          _ => 0,
+        },
+        deliveryPerKmCents: switch (map['deliveryPerKm']) {
+          final String amount => parseCents(amount),
+          _ => 0,
+        },
+        deliveryRoadFactorPercent:
+            map['deliveryRoadFactorPercent'] as int? ?? 130,
+        deliveryZoneKm: (map['deliveryZoneKm'] as num?)?.toDouble(),
+        freeDeliveryFromCents: switch (map['freeDeliveryFrom']) {
+          final String amount => parseCents(amount),
+          _ => null,
+        },
       ),
     _ => throw FormatException('No son los datos de la tienda', json),
   };
@@ -47,4 +70,19 @@ class StoreSettings {
   /// ninguna.
   final double? latitude;
   final double? longitude;
+
+  /// La tarifa del delivery: la base y lo que suma cada km (en céntimos). En
+  /// 0 las dos, no hay tarifa y el carrito dice que la tienda calcula el
+  /// envío.
+  final int deliveryBaseCents;
+  final int deliveryPerKmCents;
+
+  /// El ajuste por calles: 130 cuenta 1 km en línea recta como 1.3.
+  final int deliveryRoadFactorPercent;
+
+  /// La zona habitual, en km; null sin zona.
+  final double? deliveryZoneKm;
+
+  /// Desde este monto, el estimado es gratis; null nunca.
+  final int? freeDeliveryFromCents;
 }
