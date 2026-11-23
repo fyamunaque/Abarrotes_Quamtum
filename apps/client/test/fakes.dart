@@ -6,6 +6,7 @@ import 'package:neils/addresses/address_repository.dart';
 import 'package:neils/common/external_links.dart';
 import 'package:neils/location/location_repository.dart';
 import 'package:neils/admin/emails.dart';
+import 'package:neils/admin/banners/admin_banner_repository.dart';
 import 'package:neils/admin/categories/admin_categories_repository.dart';
 import 'package:neils/admin/inventory/inventory_providers.dart';
 import 'package:neils/admin/inventory/inventory_repository.dart';
@@ -26,6 +27,9 @@ import 'package:neils/admin/stats/stats_repository.dart';
 import 'package:neils/admin/vip/vip_customer.dart';
 import 'package:neils/admin/vip/vip_repository.dart';
 import 'package:neils/auth/auth_repository.dart';
+import 'package:neils/banners/banner_repository.dart';
+import 'package:neils/banners/store_banner.dart';
+import 'package:neils/banners/store_link.dart';
 import 'package:neils/catalog/catalog_repository.dart';
 import 'package:neils/catalog/category.dart';
 import 'package:neils/catalog/product.dart';
@@ -2859,3 +2863,175 @@ class FakeExternalLinks implements ExternalLinks {
   @override
   Future<void> open(Uri uri) async => opened.add(uri);
 }
+
+/// Los banners vigentes de la tienda, en memoria. Con [failure], falla.
+class FakeBannerRepository implements BannerRepository {
+  FakeBannerRepository([this.banners = const []]);
+
+  List<StoreBanner> banners;
+  ApiFailure? failure;
+
+  /// Cuántas veces se pidieron.
+  int calls = 0;
+
+  @override
+  Future<List<StoreBanner>> active() async {
+    calls++;
+    if (failure case final failure?) throw failure;
+    return banners;
+  }
+}
+
+/// Los banners del panel en memoria, como el servidor: nacen apagados y al
+/// final de su lugar, no se prenden sin la imagen de escritorio y quitarla
+/// los apaga.
+class FakeAdminBannerRepository implements AdminBannerRepository {
+  FakeAdminBannerRepository([List<StoreBanner> banners = const []])
+    : saved = [...banners];
+
+  final List<StoreBanner> saved;
+
+  /// Cada imagen subida: el banner, la variante y el tipo.
+  final uploads = <(String, BannerVariant, String)>[];
+
+  /// Cada orden pedido.
+  final reorders = <(BannerPlacement, List<String>)>[];
+
+  int _next = 0;
+
+  StoreBanner _copy(
+    StoreBanner b, {
+    String? name,
+    BannerPlacement? placement,
+    StoreLink? target,
+    Object? startDay = _keep,
+    Object? endDay = _keep,
+    bool? active,
+    int? position,
+    Object? desktop = _keep,
+    Object? phone = _keep,
+  }) {
+    final on = active ?? b.active;
+    return StoreBanner(
+      id: b.id,
+      name: name ?? b.name,
+      placement: placement ?? b.placement,
+      target: target ?? b.target,
+      startDay: identical(startDay, _keep) ? b.startDay : startDay as String?,
+      endDay: identical(endDay, _keep) ? b.endDay : endDay as String?,
+      active: on,
+      position: position ?? b.position,
+      status: on ? BannerStatus.active : BannerStatus.disabled,
+      desktopImageUrl: identical(desktop, _keep)
+          ? b.desktopImageUrl
+          : desktop as String?,
+      phoneImageUrl: identical(phone, _keep)
+          ? b.phoneImageUrl
+          : phone as String?,
+      targetMissing: b.targetMissing,
+    );
+  }
+
+  int _index(String id) {
+    final i = saved.indexWhere((b) => b.id == id);
+    if (i < 0) throw const ApiFailure('Banner no encontrado', status: 404);
+    return i;
+  }
+
+  List<StoreBanner> _sorted() => [...saved]
+    ..sort(
+      (a, b) => a.placement != b.placement
+          ? a.placement.index - b.placement.index
+          : a.position - b.position,
+    );
+
+  @override
+  Future<List<StoreBanner>> list() async => _sorted();
+
+  @override
+  Future<StoreBanner> create(BannerDraft draft) async {
+    final banner = StoreBanner(
+      id: 'b-${++_next}',
+      name: draft.name,
+      placement: draft.placement,
+      target: draft.target,
+      startDay: draft.startDay,
+      endDay: draft.endDay,
+      active: false,
+      status: BannerStatus.disabled,
+      position: saved.where((b) => b.placement == draft.placement).length,
+    );
+    saved.add(banner);
+    return banner;
+  }
+
+  @override
+  Future<StoreBanner> update(
+    String id, {
+    required BannerDraft draft,
+    required bool active,
+  }) async {
+    final i = _index(id);
+    if (active && saved[i].desktopImageUrl == null) {
+      throw const ApiFailure('Sube la imagen de escritorio', status: 400);
+    }
+    final moves = draft.placement != saved[i].placement;
+    return saved[i] = _copy(
+      saved[i],
+      name: draft.name,
+      placement: draft.placement,
+      target: draft.target,
+      startDay: draft.startDay,
+      endDay: draft.endDay,
+      active: active,
+      position: moves
+          ? saved.where((b) => b.placement == draft.placement).length
+          : null,
+    );
+  }
+
+  @override
+  Future<void> delete(String id) async => saved.removeAt(_index(id));
+
+  @override
+  Future<List<StoreBanner>> reorder(
+    BannerPlacement placement,
+    List<String> ids,
+  ) async {
+    reorders.add((placement, ids));
+    for (final (position, id) in ids.indexed) {
+      final i = _index(id);
+      saved[i] = _copy(saved[i], position: position);
+    }
+    return [
+      for (final b in _sorted())
+        if (b.placement == placement) b,
+    ];
+  }
+
+  @override
+  Future<StoreBanner> uploadImage(
+    String id,
+    BannerVariant variant,
+    List<int> bytes, {
+    required String contentType,
+  }) async {
+    uploads.add((id, variant, contentType));
+    final i = _index(id);
+    final url = '/images/banners/$id/${variant.name}-${uploads.length}.jpg';
+    return saved[i] = variant == BannerVariant.desktop
+        ? _copy(saved[i], desktop: url)
+        : _copy(saved[i], phone: url);
+  }
+
+  @override
+  Future<StoreBanner> removeImage(String id, BannerVariant variant) async {
+    final i = _index(id);
+    return saved[i] = variant == BannerVariant.desktop
+        ? _copy(saved[i], desktop: null, active: false)
+        : _copy(saved[i], phone: null);
+  }
+}
+
+/// Para distinguir "no cambia" de "null" en [FakeAdminBannerRepository].
+const _keep = Object();
