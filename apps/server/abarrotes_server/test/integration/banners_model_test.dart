@@ -26,7 +26,12 @@ void main() {
       expect(read.placement, BannerPlacement.carousel);
       expect(read.targetType, StoreLinkType.promotions);
       expect(
-        (read.desktopImageUrl, read.phoneImageUrl, read.startDate, read.endDate),
+        (
+          read.desktopImageUrl,
+          read.phoneImageUrl,
+          read.startDate,
+          read.endDate,
+        ),
         (null, null, null, null),
       );
       expect(BannerPlacement.middle.toJson(), 'middle');

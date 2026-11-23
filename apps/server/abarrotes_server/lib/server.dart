@@ -5,6 +5,8 @@ import 'src/auth/firebase_authentication_handler.dart';
 import 'src/auth/firebase_token_verifier.dart';
 import 'src/auth/google_public_keys.dart';
 import 'src/auth/guards.dart';
+import 'src/banners/banners_routes.dart';
+import 'src/banners/banners_service.dart';
 import 'src/categories/categories_routes.dart';
 import 'src/categories/categories_service.dart';
 import 'src/common/api_route.dart';
@@ -182,6 +184,8 @@ void run(List<String> args) async {
       guards,
     ),
     ...vipRoutes(vips, guards),
+    // Los banners de la portada (con promotions.manage).
+    ...bannersRoutes(BannersService(), guards),
     ...rewardsRoutes(
       RewardsService(ledger: ledger, vips: vips),
       guards,

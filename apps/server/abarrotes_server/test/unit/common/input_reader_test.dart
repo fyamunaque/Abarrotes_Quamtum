@@ -37,6 +37,28 @@ void main() {
     ]);
   });
 
+  test('un objeto: sus campos con su propio nombre en los errores', () {
+    final body = InputReader.body(
+      {
+        'target': {'type': 'category', 'color': 'rojo'},
+        'otro': 'no es objeto',
+        'vacio': null,
+      },
+      allowed: {'target', 'otro', 'vacio'},
+    );
+
+    final target = body.object('target', allowed: {'type', 'id'});
+    expect(target!.text('type', maxLength: 20), 'category');
+    expect(target.has('id'), isFalse);
+    expect(body.object('otro', allowed: const {}), isNull);
+    expect(body.object('vacio', allowed: const {}, nullable: true), isNull);
+    expect(body.has('vacio'), isTrue);
+    expect(errorsOf(body.check), [
+      'La propiedad target.color no está permitida',
+      'otro debe ser un objeto',
+    ]);
+  });
+
   test('montos: hasta dos decimales y dentro del rango', () {
     final body = InputReader.body(
       {'a': 4.5, 'b': 4.555, 'c': 0, 'd': '4.5'},
