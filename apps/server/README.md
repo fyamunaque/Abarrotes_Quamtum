@@ -109,7 +109,9 @@ infraestructura compartida; lo que un dominio necesita de otro llega por constru
      la lejía sube a 20, así queda en stock bajo junto con el azúcar agotado.
    - **Direcciones:** el cliente de ejemplo tiene "Casa" (Av. Arequipa 1234, Lince; la principal) y
      "Trabajo" (Av. Javier Prado Este 2465, San Borja), con su ubicación, si todavía no tiene
-     direcciones. La tienda recibe una ubicación de ejemplo (-12.0870, -77.0390) si no tiene una.
+     direcciones. La tienda recibe una ubicación de ejemplo (-12.0870, -77.0390) y una tarifa de
+     delivery de ejemplo (S/ 3.00 + S/ 1.00 por km, 130 %, zona de 7 km, gratis desde S/ 100), lo
+     que no tenga: nunca pisa una ubicación ni una tarifa ya puestas.
    - **Recompensas:** encendidas (vencen a los 12 meses sin actividad; los VIP ganan ×1,5), con
      tres reglas (10 puntos por cada S/ 100, 50 por el primer pedido y 100 a cada uno por un
      referido) y tres premios: S/ 10 menos por 100 puntos, el aceite de 1 L gratis por 150 y un
