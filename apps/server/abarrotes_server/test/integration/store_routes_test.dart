@@ -70,6 +70,7 @@ void main() {
         'latitude': null,
         'longitude': null,
         ...noRates,
+        'notice': null,
         'updatedAt': null,
       });
       expect(await StoreSettings.db.count(session), 0);
@@ -89,6 +90,7 @@ void main() {
           'latitude': null,
           'longitude': null,
           ...noRates,
+          'notice': null,
           'updatedAt': isA<String>(),
         });
 
@@ -155,6 +157,7 @@ void main() {
         'deliveryRoadFactorPercent': 140,
         'deliveryZoneKm': 6.5,
         'freeDeliveryFrom': '150',
+        'notice': null,
         'updatedAt': isA<String>(),
       });
       final row = (await StoreSettings.db.find(session)).single;
@@ -221,6 +224,98 @@ void main() {
       ]);
       final row = (await StoreSettings.db.find(session)).single;
       expect(row.deliveryRoadFactorPercent, 130);
+    });
+
+    test('el aviso se guarda y se lee', () async {
+      final (status, body) = await client.patch('/store', {
+        ...store,
+        'notice': {
+          'text': '  Usa el código VERANO-10 y ahorra 10% en tu primer pedido ',
+          'target': {'type': 'promotions'},
+        },
+      }, as: 'uid-encargada');
+
+      expect(status, 200, reason: '$body');
+      expect(body['notice'], {
+        'text': 'Usa el código VERANO-10 y ahorra 10% en tu primer pedido',
+        'target': {'type': 'promotions', 'id': null, 'search': null},
+      });
+      final (_, public) = await client.get('/store');
+      expect(public['notice'], body['notice']);
+      // Editar otra cosa no lo toca.
+      final (_, other) = await client.patch('/store', {
+        'phone': '912345678',
+      }, as: 'uid-admin');
+      expect(other['notice'], body['notice']);
+    });
+
+    test('el aviso sin destino', () async {
+      final (_, body) = await client.patch('/store', {
+        ...store,
+        'notice': {'text': 'Atendemos hasta las 8 pm'},
+      }, as: 'uid-admin');
+
+      expect(body['notice'], {
+        'text': 'Atendemos hasta las 8 pm',
+        'target': null,
+      });
+      final (_, search) = await client.patch('/store', {
+        'notice': {
+          'text': 'Quesos frescos',
+          'target': {'type': 'search', 'search': 'queso'},
+        },
+      }, as: 'uid-admin');
+      expect(search['notice']['target'], {
+        'type': 'search',
+        'id': null,
+        'search': 'queso',
+      });
+    });
+
+    test('null quita el aviso', () async {
+      await client.patch('/store', {
+        ...store,
+        'notice': {
+          'text': 'Usa el código VERANO-10',
+          'target': {'type': 'catalog'},
+        },
+      }, as: 'uid-admin');
+
+      final (_, body) = await client.patch('/store', {
+        'notice': null,
+      }, as: 'uid-admin');
+
+      expect(body['notice'], isNull);
+      final row = (await StoreSettings.db.find(session)).single;
+      expect(
+        (row.noticeText, row.noticeTargetType, row.noticeTargetSearch),
+        (null, null, null),
+      );
+    });
+
+    test('el texto del aviso va de 1 a 120 y su destino se valida', () async {
+      await client.patch('/store', store, as: 'uid-admin');
+
+      final (status, error) = await client.patch('/store', {
+        'notice': {'text': 'x' * 121},
+      }, as: 'uid-admin');
+      expect(status, 400);
+      expect(error['message'], [
+        'notice.text admite como máximo 120 caracteres',
+      ]);
+      final (empty, _) = await client.patch('/store', {
+        'notice': {'text': '   '},
+      }, as: 'uid-admin');
+      expect(empty, 400);
+      final (_, noId) = await client.patch('/store', {
+        'notice': {
+          'text': 'Embutidos',
+          'target': {'type': 'category'},
+        },
+      }, as: 'uid-admin');
+      expect(noId['message'], [
+        'notice.target.id es obligatorio para category',
+      ]);
     });
 
     test('nombre y dirección no quedan vacíos; el resto se valida', () async {

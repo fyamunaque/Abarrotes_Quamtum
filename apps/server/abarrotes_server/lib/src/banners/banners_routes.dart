@@ -5,11 +5,11 @@ import '../common/api_route.dart';
 import '../common/http_json.dart';
 import '../common/input_reader.dart';
 import '../common/photos.dart';
+import '../common/store_link.dart';
 import '../generated/protocol.dart';
 import 'banner_images.dart';
 import 'banner_rules.dart';
 import 'banners_service.dart';
-import 'store_link_targets.dart';
 
 /// Los banners de la portada: en el panel (con `promotions.manage`), la
 /// lista, crear, editar, ordenar, sus imágenes y borrar; para la tienda (sin
