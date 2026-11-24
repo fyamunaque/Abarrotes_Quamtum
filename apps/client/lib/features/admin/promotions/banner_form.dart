@@ -52,6 +52,10 @@ class _BannerFormState extends ConsumerState<BannerForm> {
   /// Las que tenía y se quitan al guardar.
   final _removed = <BannerVariant>{};
 
+  /// El que se creó en un intento anterior que falló después (al subir una
+  /// imagen): guardar otra vez sigue con ese, sin crear otro.
+  String? _createdId;
+
   bool _busy = false;
   String? _error;
   String? _datesError;
@@ -116,7 +120,9 @@ class _BannerFormState extends ConsumerState<BannerForm> {
     );
     final banners = ref.read(adminBannersProvider.notifier);
     try {
-      final id = widget.banner?.id ?? (await banners.create(draft)).id;
+      final existing = widget.banner?.id ?? _createdId;
+      final id = existing ?? (await banners.create(draft)).id;
+      if (widget.banner == null) _createdId = id;
       for (final variant in _removed) {
         await banners.removeImage(id, variant);
       }
@@ -128,8 +134,9 @@ class _BannerFormState extends ConsumerState<BannerForm> {
           contentType: photo.contentType,
         );
       }
-      // Uno nuevo ya se creó con lo del formulario; falta prenderlo.
-      if (widget.banner != null || _active) {
+      // Uno recién creado ya tiene lo del formulario; falta prenderlo. Uno
+      // que ya existía (o que se creó en un intento anterior) guarda todo.
+      if (existing != null || _active) {
         await banners.save(
           id,
           draft: draft,

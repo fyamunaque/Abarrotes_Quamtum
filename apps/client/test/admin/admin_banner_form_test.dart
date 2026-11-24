@@ -6,6 +6,7 @@ import 'package:neils/admin/products/photo_picker.dart';
 import 'package:neils/banners/store_banner.dart';
 import 'package:neils/banners/store_link.dart';
 import 'package:neils/catalog/catalog_providers.dart';
+import 'package:neils/common/api_client.dart';
 import 'package:neils/router/routes.dart';
 import 'package:neils/session/session.dart';
 
@@ -102,6 +103,36 @@ void main() {
     expect(find.text('Guardaste el banner.'), findsOneWidget);
     expect(find.text('Semana del embutido'), findsOneWidget);
   });
+
+  testWidgets(
+    'si falla la imagen de uno nuevo, guardar otra vez no lo duplica',
+    (tester) async {
+      await pumpBanners(tester);
+      await openNew(tester);
+      await choose(tester, 'A dónde lleva', 'El catálogo');
+      await tapAndSettle(
+        tester,
+        find.byTooltip('Subir la imagen de escritorio'),
+      );
+      banners.uploadFailure = const ApiFailure(
+        'El archivo no es una imagen',
+        status: 400,
+      );
+      await save(tester);
+
+      // Se creó, pero la imagen no: el formulario sigue abierto con el error.
+      expect(find.text('El archivo no es una imagen'), findsOneWidget);
+      expect(banners.saved, hasLength(1));
+
+      banners.uploadFailure = null;
+      await save(tester);
+
+      expect(banners.saved, hasLength(1));
+      expect(banners.saved.single.desktopImageUrl, isNotNull);
+      expect(banners.uploads.single.$1, banners.saved.single.id);
+      expect(find.text('Guardaste el banner.'), findsOneWidget);
+    },
+  );
 
   testWidgets('cada tipo de destino', (tester) async {
     await pumpBanners(tester);

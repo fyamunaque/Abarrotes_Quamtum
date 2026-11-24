@@ -2897,6 +2897,10 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
   /// Cada orden pedido.
   final reorders = <(BannerPlacement, List<String>)>[];
 
+  /// Si no es null, subir una imagen falla con esto (p. ej. no es una
+  /// imagen).
+  ApiFailure? uploadFailure;
+
   int _next = 0;
 
   StoreBanner _copy(
@@ -3016,6 +3020,7 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
     List<int> bytes, {
     required String contentType,
   }) async {
+    if (uploadFailure case final failure?) throw failure;
     uploads.add((id, variant, contentType));
     final i = _index(id);
     final url = '/images/banners/$id/${variant.name}-${uploads.length}.jpg';
