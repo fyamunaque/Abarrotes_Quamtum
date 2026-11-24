@@ -460,4 +460,50 @@ void main() {
     );
     expect(hero.tag, productHeroTag(rice));
   });
+
+  group('el porcentaje de descuento', () {
+    const hotDog = Product(
+      id: 'hotdog',
+      name: 'Hot dog de pollo Suiza 200 g',
+      priceCents: 263,
+      promoPriceCents: 220,
+      stock: 4,
+    );
+
+    testWidgets('-16% en la tarjeta', (tester) async {
+      await pumpCard(tester, hotDog);
+
+      final badge = find.text('-16%');
+      expect(badge, findsOneWidget);
+      // Arriba a la izquierda, sobre la foto.
+      final photo = tester.getRect(find.byType(ProductPhoto));
+      final rect = tester.getRect(badge);
+      expect(photo.contains(rect.topLeft), isTrue);
+      expect(rect.left - photo.left, lessThan(20));
+      expect(rect.top - photo.top, lessThan(20));
+    });
+
+    testWidgets('sin promoción, sin porcentaje', (tester) async {
+      await pumpCard(tester, rice);
+
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('un descuento que no llega al 1 %, sin porcentaje', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        const Product(
+          id: 'casi',
+          name: 'Casi igual',
+          priceCents: 1000,
+          promoPriceCents: 996,
+          stock: 4,
+        ),
+      );
+
+      expect(find.textContaining('%'), findsNothing);
+    });
+  });
 }

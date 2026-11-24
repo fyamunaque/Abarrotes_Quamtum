@@ -202,6 +202,16 @@ class Product {
 
   bool get onSale => promoPriceCents != null;
 
+  /// Cuánto menos cuesta con [promoPriceCents], en % redondeado al entero
+  /// (263 → 220: 16). Sin precio de promoción menor, o si no llega al 1 %,
+  /// null.
+  int? get discountPercent {
+    final promo = promoPriceCents;
+    if (promo == null || priceCents <= 0 || promo >= priceCents) return null;
+    final percent = ((priceCents - promo) * 100 / priceCents).round();
+    return percent >= 1 ? percent : null;
+  }
+
   /// El mismo producto sin su precio VIP (para quien ya no es VIP): el precio
   /// normal, hasta que el servidor diga el de hoy.
   Product withoutVipPrice() => !vipPrice

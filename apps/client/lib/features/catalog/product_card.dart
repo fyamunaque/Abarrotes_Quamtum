@@ -6,6 +6,7 @@ import 'product_photo.dart';
 import 'product_tile.dart';
 import 'promo_tag.dart';
 import '../../theme/motion.dart';
+import '../../theme/palette.dart';
 
 /// Un producto en una cuadrícula (escritorio): la foto, el código y el
 /// nombre, la etiqueta de su promoción o el stock ([TagOrStock]), el precio,
@@ -56,20 +57,31 @@ class _ProductCardState extends State<ProductCard> {
           children: [
             AspectRatio(
               aspectRatio: 4 / 3,
-              child: ClipRect(
-                child: AnimatedScale(
-                  scale: lifted ? 1.03 : 1,
-                  duration: NeilsMotion.photoZoom,
-                  curve: NeilsMotion.ease,
-                  child: Hero(
-                    tag: productHeroTag(product),
-                    child: ProductPhoto(
-                      product.imageUrl,
-                      name: product.name,
-                      colorKey: product.category?.id,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ClipRect(
+                    child: AnimatedScale(
+                      scale: lifted ? 1.03 : 1,
+                      duration: NeilsMotion.photoZoom,
+                      curve: NeilsMotion.ease,
+                      child: Hero(
+                        tag: productHeroTag(product),
+                        child: ProductPhoto(
+                          product.imageUrl,
+                          name: product.name,
+                          colorKey: product.category?.id,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  if (product.discountPercent case final percent?)
+                    PositionedDirectional(
+                      top: 8,
+                      start: 8,
+                      child: DiscountBadge(percent),
+                    ),
+                ],
               ),
             ),
             Padding(
@@ -112,6 +124,33 @@ class _ProductCardState extends State<ProductCard> {
         builder: (_, dy, child) =>
             Transform.translate(offset: Offset(0, dy), child: child),
         child: card,
+      ),
+    );
+  }
+}
+
+/// El porcentaje de descuento sobre la foto ("-16%"), en el rojo de la
+/// marca.
+class DiscountBadge extends StatelessWidget {
+  const DiscountBadge(this.percent, {super.key});
+
+  final int percent;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.brandFill,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Text(
+          '-$percent%',
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: palette.onBrand, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }
