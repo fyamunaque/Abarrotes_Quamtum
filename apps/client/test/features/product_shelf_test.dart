@@ -34,6 +34,7 @@ void main() {
     Size size = const Size(1280, 900),
     bool dark = false,
     double textScale = 1,
+    Set<String> withoutHero = const {},
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -52,6 +53,7 @@ void main() {
                   title: 'Lo más pedido',
                   products: value,
                   seeAllRoute: '/catalogo',
+                  withoutHero: withoutHero,
                 ),
               ],
             ),
@@ -209,6 +211,16 @@ void main() {
     await tester.fling(card('p0'), const Offset(-400, 0), 1000);
     await tester.pumpAndSettle();
     expect(tester.getRect(card('p0')).right, lessThan(16));
+  });
+
+  testWidgets('sin Hero los que ya se ven más arriba', (tester) async {
+    await pump(tester, AsyncData(products(3)), withoutHero: {'p1'});
+
+    Finder heroOf(String id) =>
+        find.descendant(of: card(id), matching: find.byType(Hero));
+    expect(heroOf('p0'), findsOneWidget);
+    expect(heroOf('p1'), findsNothing);
+    expect(heroOf('p2'), findsOneWidget);
   });
 
   testWidgets('oscuro, 320 px y texto al 130 % sin desbordes', (tester) async {

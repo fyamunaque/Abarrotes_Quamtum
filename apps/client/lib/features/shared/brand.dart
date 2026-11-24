@@ -68,6 +68,7 @@ class PublicScaffold extends ConsumerWidget {
     this.showVerifyEmail = true,
     this.showCartBar = true,
     this.phoneBar = true,
+    this.top,
   });
 
   /// Desde este ancho, el buscador va en la barra.
@@ -85,6 +86,10 @@ class PublicScaffold extends ConsumerWidget {
   }
 
   final Widget child;
+
+  /// Lo que va de borde a borde arriba del contenido, por fuera del margen y
+  /// de [maxWidth], y se desliza con la página (el carrusel de la portada).
+  final Widget? top;
 
   /// Con esto, deslizar hacia abajo desde arriba lo llama (pull-to-refresh).
   final Future<void> Function()? onRefresh;
@@ -111,6 +116,26 @@ class PublicScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final compact = MediaQuery.sizeOf(context).width < AccountActions.wideFrom;
+    final padding = compact && !phoneBar
+        ? EdgeInsets.zero
+        : const EdgeInsets.all(16);
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: switch (session) {
+          SignedIn(:final user) when showVerifyEmail && !user.emailVerified =>
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                VerifyEmailNotice(user, key: ValueKey(user.id)),
+                const SizedBox(height: 16),
+                child,
+              ],
+            ),
+          _ => child,
+        },
+      ),
+    );
     return PageTitle(
       title: title,
       child: Scaffold(
@@ -197,27 +222,17 @@ class PublicScaffold extends ConsumerWidget {
               physics: onRefresh == null
                   ? null
                   : const AlwaysScrollableScrollPhysics(),
-              padding: compact && !phoneBar
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.all(16),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: switch (session) {
-                    SignedIn(:final user)
-                        when showVerifyEmail && !user.emailVerified =>
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          VerifyEmailNotice(user, key: ValueKey(user.id)),
-                          const SizedBox(height: 16),
-                          child,
-                        ],
-                      ),
-                    _ => child,
-                  },
+              padding: top == null ? padding : EdgeInsets.zero,
+              child: switch (top) {
+                final top? => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    top,
+                    Padding(padding: padding, child: content),
+                  ],
                 ),
-              ),
+                null => content,
+              },
             ),
           ),
         ),

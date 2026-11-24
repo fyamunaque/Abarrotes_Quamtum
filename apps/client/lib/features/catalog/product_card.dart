@@ -16,12 +16,21 @@ import '../../theme/palette.dart';
 /// las tarjetas de una fila tienen el mismo alto. Toma el ancho que le dé la
 /// cuadrícula.
 class ProductCard extends StatefulWidget {
-  const ProductCard({super.key, required this.product, this.onTap});
+  const ProductCard({
+    super.key,
+    required this.product,
+    this.onTap,
+    this.hero = true,
+  });
 
   final Product product;
 
   /// Tocar la tarjeta (fuera de los botones): abre el detalle.
   final VoidCallback? onTap;
+
+  /// Si la foto es el [Hero] que viaja al detalle. Una pantalla con el mismo
+  /// producto dos veces (la portada, en dos estantes) se lo deja a uno solo.
+  final bool hero;
 
   @override
   State<ProductCard> createState() => _ProductCardState();
@@ -47,6 +56,11 @@ class _ProductCardState extends State<ProductCard> {
         MediaQuery.textScalerOf(context).scale(nameStyle.fontSize!) *
         (nameStyle.height ?? 1.2) *
         2;
+    final photo = ProductPhoto(
+      product.imageUrl,
+      name: product.name,
+      colorKey: product.category?.id,
+    );
     final card = Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -65,14 +79,9 @@ class _ProductCardState extends State<ProductCard> {
                       scale: lifted ? 1.03 : 1,
                       duration: NeilsMotion.photoZoom,
                       curve: NeilsMotion.ease,
-                      child: Hero(
-                        tag: productHeroTag(product),
-                        child: ProductPhoto(
-                          product.imageUrl,
-                          name: product.name,
-                          colorKey: product.category?.id,
-                        ),
-                      ),
+                      child: widget.hero
+                          ? Hero(tag: productHeroTag(product), child: photo)
+                          : photo,
                     ),
                   ),
                   if (product.discountPercent case final percent?)

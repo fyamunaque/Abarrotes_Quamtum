@@ -38,6 +38,7 @@ void main() {
     Product product, {
     int inCart = 0,
     bool reduceMotion = false,
+    bool hero = true,
   }) {
     container = ProviderContainer(
       overrides: [
@@ -61,7 +62,7 @@ void main() {
               body: Center(
                 child: SizedBox(
                   width: 240,
-                  child: ProductCard(product: product),
+                  child: ProductCard(product: product, hero: hero),
                 ),
               ),
             ),
@@ -459,6 +460,13 @@ void main() {
       find.ancestor(of: find.byType(ProductPhoto), matching: find.byType(Hero)),
     );
     expect(hero.tag, productHeroTag(rice));
+  });
+
+  testWidgets('sin hero, la foto no es un Hero', (tester) async {
+    await pumpCard(tester, rice, hero: false);
+
+    expect(find.byType(Hero), findsNothing);
+    expect(find.byType(ProductPhoto), findsOneWidget);
   });
 
   group('el porcentaje de descuento', () {

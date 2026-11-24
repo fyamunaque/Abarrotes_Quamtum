@@ -27,6 +27,7 @@ class ProductShelf extends StatefulWidget {
     required this.products,
     required this.seeAllRoute,
     this.seeAllLabel = 'Ver todo',
+    this.withoutHero = const {},
   });
 
   static const maxProducts = 12;
@@ -38,6 +39,10 @@ class ProductShelf extends StatefulWidget {
   final AsyncValue<List<Product>> products;
   final String seeAllRoute;
   final String seeAllLabel;
+
+  /// Los productos que ya se ven más arriba en la pantalla: su foto no es el
+  /// [Hero] del detalle (dos con la misma etiqueta rompen la transición).
+  final Set<String> withoutHero;
 
   @override
   State<ProductShelf> createState() => _ProductShelfState();
@@ -113,6 +118,7 @@ class _ProductShelfState extends State<ProductShelf> {
               child: ProductCard(
                 key: ValueKey(product.id),
                 product: product,
+                hero: !widget.withoutHero.contains(product.id),
                 onTap: () => context.openProduct(product.id, product: product),
               ),
             ),
