@@ -103,10 +103,13 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
 **El recorrido:**
 
 1. **La tienda** (incógnito):
-   - la portada para negocios: el titular que entra al abrirla, el horario de la tienda, las
-     pestañas Sugeridos y Promos con su título, la franja roja de la campaña del día, las
-     categorías y el pie (en el teléfono, el saludo según la hora, el buscador y las pestañas en
-     filas);
+   - la portada para negocios: arriba, el carrusel de banners de borde a borde (pasa solo cada
+     6 segundos, se detiene con el mouse encima y tiene flechas; sin banners, el de la marca con
+     el horario y "Ver catálogo"); "Compra por categorías" en círculos; los estantes "Promociones
+     de la semana" (con el "-16%" en la tarjeta), el banner intermedio, "Lo más pedido" y uno por
+     categoría al bajar, cada uno con sus flechas y "Ver todo"; y el pie. En el teléfono, el
+     buscador arriba, el carrusel con la imagen de teléfono y los estantes que se deslizan con el
+     dedo;
    - el catálogo con el filtro por categoría (y su encabezado) y "Promociones"; en escritorio,
      pasar el mouse por una tarjeta: sube apenas y la foto se acerca;
    - un producto con su etiqueta de mercado ("3x2"), la cantidad y el total en la pastilla verde,
@@ -125,7 +128,7 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    envío" y el total con "+ envío por confirmar".
    - En "Mi cuenta", **Mis direcciones**: agregar otra, marcarla como principal,
      editarla o borrarla. De vuelta en la portada, con la cuenta
-   abierta aparece la pestaña **Frecuentes**, con lo que se acaba de pedir.
+   abierta aparece el estante **Tu reposición habitual**, con lo que se acaba de pedir.
 3. **El panel** (ventana admin), **Inicio:**
    - ventas de hoy (ya con ese pedido), de la semana y del mes, y el ticket promedio;
    - pedidos por estado;
@@ -187,7 +190,8 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
      si hay, la de teléfono (1080 × 810 px; sin ella, el teléfono usa la de escritorio). Con
      la imagen de escritorio ya se puede encender "Activo"; guardar. La lista lo muestra con
      su estado (Programado si sus fechas todavía no empiezan) y las flechas cambian el orden.
-     La portada de la tienda todavía no los muestra.
+     En la tienda (incógnito), al recargar la portada aparece en el carrusel; tocarlo lleva a
+     su destino. Uno "Intermedio" sale entre "Promociones de la semana" y "Lo más pedido".
    - **El aviso de arriba:** en **Tienda**, "Texto del aviso" (p. ej. "Usa el código DEMO-10
      y ahorra 10 %") y "A dónde lleva": "Las promociones"; guardar. La tienda lo muestra en
      una franja arriba de la barra, en todas sus pantallas, y tocarlo lleva a Promociones.
