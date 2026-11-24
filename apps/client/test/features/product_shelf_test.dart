@@ -35,6 +35,8 @@ void main() {
     bool dark = false,
     double textScale = 1,
     Set<String> withoutHero = const {},
+    String title = 'Lo más pedido',
+    String seeAllLabel = 'Ver todo',
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -50,7 +52,8 @@ void main() {
               padding: const EdgeInsets.all(16),
               children: [
                 ProductShelf(
-                  title: 'Lo más pedido',
+                  title: title,
+                  seeAllLabel: seeAllLabel,
                   products: value,
                   seeAllRoute: '/catalogo',
                   withoutHero: withoutHero,
@@ -221,6 +224,42 @@ void main() {
     expect(heroOf('p0'), findsOneWidget);
     expect(heroOf('p1'), findsNothing);
     expect(heroOf('p2'), findsOneWidget);
+  });
+
+  testWidgets('en el teléfono la fila llega al borde de la pantalla', (
+    tester,
+  ) async {
+    // Por fuera del margen de 16: así se ve la tarjeta que sigue.
+    await pump(tester, AsyncData(products(6)), size: const Size(390, 844));
+    SingleChildScrollView row() => tester.widget<SingleChildScrollView>(
+      find
+          .ancestor(
+            of: card('p0'),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first,
+    );
+    expect(row().clipBehavior, Clip.none);
+
+    // En escritorio, dentro del ancho del contenido.
+    await pump(tester, AsyncData(products(6)));
+    expect(row().clipBehavior, Clip.hardEdge);
+  });
+
+  testWidgets('en el teléfono, el título en una línea', (tester) async {
+    // El más largo de la portada, con su botón.
+    await pump(
+      tester,
+      AsyncData(products(3)),
+      size: const Size(390, 844),
+      title: 'Promociones de la semana',
+      seeAllLabel: 'Ver todas',
+    );
+
+    expect(
+      tester.getSize(find.text('Promociones de la semana')).height,
+      lessThan(30),
+    );
   });
 
   testWidgets('oscuro, 320 px y texto al 130 % sin desbordes', (tester) async {

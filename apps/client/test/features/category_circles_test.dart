@@ -154,6 +154,26 @@ void main() {
     expect(tester.getRect(circle('c0')).right, lessThan(16));
   });
 
+  testWidgets('en el teléfono, el título en una línea y la fila al borde', (
+    tester,
+  ) async {
+    await pump(tester, categories: many(10), size: const Size(390, 844));
+
+    expect(
+      tester.getSize(find.text('Compra por categorías')).height,
+      lessThan(30),
+    );
+    final row = tester.widget<SingleChildScrollView>(
+      find
+          .ancestor(
+            of: circle('c0'),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first,
+    );
+    expect(row.clipBehavior, Clip.none);
+  });
+
   testWidgets('el nombre va en dos líneas como máximo', (tester) async {
     await pump(
       tester,

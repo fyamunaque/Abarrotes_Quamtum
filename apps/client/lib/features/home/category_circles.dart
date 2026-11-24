@@ -68,6 +68,8 @@ class _CategoryCirclesState extends ConsumerState<CategoryCircles> {
     final row = SingleChildScrollView(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
+      // En el teléfono, hasta el borde de la pantalla: se ve que sigue.
+      clipBehavior: wide ? Clip.hardEdge : Clip.none,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -94,7 +96,9 @@ class _CategoryCirclesState extends ConsumerState<CategoryCircles> {
                   header: true,
                   child: Text(
                     'Compra por categorías',
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: wide
+                        ? Theme.of(context).textTheme.titleLarge
+                        : Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
               ),

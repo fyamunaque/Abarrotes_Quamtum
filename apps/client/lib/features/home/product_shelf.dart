@@ -85,6 +85,7 @@ class _ProductShelfState extends State<ProductShelf> {
           title: widget.title,
           seeAllLabel: widget.seeAllLabel,
           onSeeAll: () => context.go(widget.seeAllRoute),
+          compact: !wide,
         ),
         const SizedBox(height: 12),
         LayoutBuilder(
@@ -106,6 +107,9 @@ class _ProductShelfState extends State<ProductShelf> {
     final row = SingleChildScrollView(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
+      // En el teléfono, la fila se dibuja hasta el borde de la pantalla (por
+      // fuera del margen): se ve cortada la tarjeta que sigue.
+      clipBehavior: wide ? Clip.hardEdge : Clip.none,
       // Lugar para que la tarjeta suba 2 px con el mouse encima.
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -238,11 +242,15 @@ class _Header extends StatelessWidget {
     required this.title,
     required this.seeAllLabel,
     required this.onSeeAll,
+    required this.compact,
   });
 
   final String title;
   final String seeAllLabel;
   final VoidCallback onSeeAll;
+
+  /// En el teléfono, el título más chico: entra en una línea.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -262,10 +270,11 @@ class _Header extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium?.copyWith(
-                    color: palette.onBrand,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: (compact ? text.titleSmall : text.titleMedium)
+                      ?.copyWith(
+                        color: palette.onBrand,
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
               ),
             ),
