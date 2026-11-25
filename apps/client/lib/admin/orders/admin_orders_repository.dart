@@ -22,14 +22,25 @@ abstract interface class AdminOrdersRepository {
   /// ya lo cambió), `ApiFailure` 400 con el motivo. Recoger un pedido en
   /// caja lleva el [pickupCode] que muestra el cliente, y entregar uno a
   /// domicilio, el [deliveryCode] que el cliente le da al repartidor o,
-  /// sin él (solo con `staff.manage`), [withoutCodeReason]: por qué.
+  /// sin él (solo con `staff.manage`), [withoutCodeReason]: por qué. Al
+  /// cancelar, [cancelReason] (de 5 a 200 caracteres, opcional) lo ve el
+  /// cliente.
   Future<AdminOrder> changeStatus(
     String id,
     OrderStatus status, {
     String? pickupCode,
     String? deliveryCode,
     String? withoutCodeReason,
+    String? cancelReason,
   });
+
+  /// Propone el costo del envío ([amountCents], de S/ 0 a S/ 200) al
+  /// cliente; reemplaza la propuesta anterior si el cliente no respondió.
+  Future<AdminOrder> proposeDeliveryFee(String id, int amountCents);
+
+  /// Acepta la contrapropuesta [offerId] del cliente: el envío queda
+  /// acordado con ese monto.
+  Future<AdminOrder> acceptCounter(String id, {required String offerId});
 }
 
 class HttpAdminOrdersRepository implements AdminOrdersRepository {
@@ -68,13 +79,35 @@ class HttpAdminOrdersRepository implements AdminOrdersRepository {
     String? pickupCode,
     String? deliveryCode,
     String? withoutCodeReason,
+    String? cancelReason,
   }) async {
     final json = await _api.patch('/orders/${Uri.encodeComponent(id)}/status', {
       'status': status.name,
       'pickupCode': ?pickupCode,
       'deliveryCode': ?deliveryCode,
       'withoutCodeReason': ?withoutCodeReason,
+      'cancelReason': ?cancelReason,
     }, fallback: 'No se pudo cambiar el estado.');
+    return decodeResponse(() => AdminOrder.fromJson(json));
+  }
+
+  @override
+  Future<AdminOrder> proposeDeliveryFee(String id, int amountCents) async {
+    final json = await _api.post(
+      '/orders/${Uri.encodeComponent(id)}/delivery-fee',
+      {'amount': amountCents / 100},
+      fallback: 'No se pudo enviar el costo del envío.',
+    );
+    return decodeResponse(() => AdminOrder.fromJson(json));
+  }
+
+  @override
+  Future<AdminOrder> acceptCounter(String id, {required String offerId}) async {
+    final json = await _api.post(
+      '/orders/${Uri.encodeComponent(id)}/delivery-fee/accept-counter',
+      {'offerId': offerId},
+      fallback: 'No se pudo aceptar la propuesta.',
+    );
     return decodeResponse(() => AdminOrder.fromJson(json));
   }
 }

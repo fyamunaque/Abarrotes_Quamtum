@@ -31,6 +31,7 @@ import '../shared/panel_tabs.dart';
 import '../shared/refresh_button.dart';
 import '../shared/search_field.dart';
 import '../shared/status_badge.dart';
+import 'admin_delivery_fee.dart';
 import 'order_code_dialog.dart';
 import '../../../theme/palette.dart';
 
@@ -207,7 +208,25 @@ class _AdminOrdersScreenState extends ConsumerState<AdminOrdersScreen> {
               ),
             AdminColumn(
               'Entrega',
-              (o) => FulfillmentBadge(o.order.fulfillmentType),
+              (o) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FulfillmentBadge(o.order.fulfillmentType),
+                  // A domicilio, en qué va el envío.
+                  if (deliveryFeeLabel(o.order, DateTime.now())
+                      case final label?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: context.palette.inkMuted),
+                      ),
+                    ),
+                ],
+              ),
+              flex: 3,
             ),
             AdminColumn(
               'Productos',
@@ -348,23 +367,21 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
       );
       return;
     }
+    String? cancelReason;
     if (next == OrderStatus.cancelled) {
-      final confirmed = await confirmAction(
-        context,
-        title: '¿Cancelar este pedido?',
-        message:
-            'El stock de sus productos vuelve al inventario. No se puede '
-            'deshacer.',
-        confirmLabel: 'Cancelar pedido',
+      final cancel = await showDialog<_Cancel>(
+        context: context,
+        builder: (_) => const _CancelDialog(),
       );
-      if (!confirmed) return;
+      if (cancel == null) return;
+      cancelReason = cancel.reason;
     }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await notifier.changeStatus(order, next);
+      await notifier.changeStatus(order, next, cancelReason: cancelReason);
     } catch (error) {
       // Lo más común: otra persona ya lo cambió. Se trae como está ahora.
       if (mounted) {
@@ -428,6 +445,10 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
     final advance = next.where((s) => s != OrderStatus.cancelled).firstOrNull;
     final permissions = ref.watch(permissionsProvider);
     final canUpdate = permissions.contains(StaffPermission.ordersUpdateStatus);
+    // Un pedido a domicilio se confirma recién con el envío aceptado (el
+    // servidor también lo revisa).
+    final waitingFee =
+        advance == OrderStatus.confirmed && order.order.deliveryFeePending;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -453,7 +474,9 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
             children: [
               if (advance != null)
                 FilledButton(
-                  onPressed: _busy ? null : () => _change(order, advance),
+                  onPressed: _busy || waitingFee
+                      ? null
+                      : () => _change(order, advance),
                   child: Text(type.actionLabelOf(advance)),
                 ),
               if (next.contains(OrderStatus.cancelled))
@@ -473,6 +496,10 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
                 ),
             ],
           ),
+        if (canUpdate && waitingFee) ...[
+          const SizedBox(height: 8),
+          Text('Falta que el cliente acepte el envío', style: muted),
+        ],
         const Divider(height: 32),
         Text('Cliente', style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
@@ -520,6 +547,20 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
               ],
             ),
           ],
+          if (AdminDeliveryFeeSection.showsFor(order.order)) ...[
+            const SizedBox(height: 16),
+            AdminDeliveryFeeSection(
+              key: ValueKey('envio-${order.id}'),
+              order: order,
+              filter: widget.filter,
+              canUpdate: canUpdate,
+            ),
+          ],
+        ],
+        if (order.order.cancelReason case final reason?
+            when status == OrderStatus.cancelled) ...[
+          const SizedBox(height: 12),
+          Text('Motivo de la cancelación: $reason', style: muted),
         ],
         const Divider(height: 32),
         OrderLines(order: order.order),
@@ -537,6 +578,88 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
           const SizedBox(height: 12),
           Text('Dio $points puntos de recompensas', style: muted),
         ],
+      ],
+    );
+  }
+}
+
+/// Lo que se eligió al cancelar: el motivo, si se escribió.
+typedef _Cancel = ({String? reason});
+
+/// "¿Cancelar este pedido?", con un "Motivo (opcional)" que ve el cliente en
+/// Mis pedidos (p. ej. "El cliente no respondió"), de 5 a 200 caracteres.
+class _CancelDialog extends StatefulWidget {
+  const _CancelDialog();
+
+  @override
+  State<_CancelDialog> createState() => _CancelDialogState();
+}
+
+class _CancelDialogState extends State<_CancelDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final reason = _reason.text.trim();
+    Navigator.of(context)
+        .pop<_Cancel>((reason: reason.isEmpty ? null : reason));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('¿Cancelar este pedido?'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'El stock de sus productos vuelve al inventario. No se puede '
+              'deshacer.',
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _reason,
+              maxLength: 200,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                labelText: 'Motivo (opcional)',
+                hintText: 'El cliente no respondió',
+                helperText: 'Lo ve el cliente en Mis pedidos.',
+              ),
+              validator: (value) {
+                final text = value?.trim() ?? '';
+                return text.isNotEmpty && text.length < 5
+                    ? 'Escribe al menos 5 caracteres.'
+                    : null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Volver'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: _submit,
+          child: const Text('Cancelar pedido'),
+        ),
       ],
     );
   }

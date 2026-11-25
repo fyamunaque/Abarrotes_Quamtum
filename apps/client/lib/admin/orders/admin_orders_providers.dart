@@ -57,6 +57,7 @@ class AdminOrdersNotifier extends PagedNotifier<AdminOrder> {
     OrderStatus next, {
     String? code,
     String? withoutCodeReason,
+    String? cancelReason,
   }) async {
     final pickup = order.order.fulfillmentType == FulfillmentType.pickup;
     final updated = await ref
@@ -67,9 +68,26 @@ class AdminOrdersNotifier extends PagedNotifier<AdminOrder> {
           pickupCode: pickup ? code : null,
           deliveryCode: pickup ? null : code,
           withoutCodeReason: withoutCodeReason,
+          cancelReason: cancelReason,
         );
     replace(updated, (current) => current.id == updated.id);
     return updated;
+  }
+
+  /// Propone el costo del envío al cliente y deja el pedido actualizado.
+  Future<void> proposeDeliveryFee(AdminOrder order, int amountCents) async {
+    final updated = await ref
+        .read(adminOrdersRepositoryProvider)
+        .proposeDeliveryFee(order.id, amountCents);
+    replace(updated, (current) => current.id == updated.id);
+  }
+
+  /// Acepta la última propuesta del cliente.
+  Future<void> acceptCounter(AdminOrder order) async {
+    final updated = await ref
+        .read(adminOrdersRepositoryProvider)
+        .acceptCounter(order.id, offerId: order.order.lastOffer!.id);
+    replace(updated, (current) => current.id == updated.id);
   }
 }
 

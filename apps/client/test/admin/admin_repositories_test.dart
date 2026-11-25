@@ -18,6 +18,7 @@ import 'package:neils/admin/staff/staff_repository.dart';
 import 'package:neils/admin/stats/stats_repository.dart';
 import 'package:neils/admin/vip/vip_repository.dart';
 import 'package:neils/common/api_client.dart';
+import 'package:neils/orders/order.dart';
 import 'package:neils/orders/order_status.dart';
 import 'package:neils/session/staff_permission.dart';
 
@@ -284,6 +285,53 @@ void main() {
           {'status': 'delivered', 'withoutCodeReason': 'No tenía el celular'},
         ],
       );
+    });
+
+    test('cancelar manda el motivo', () async {
+      await HttpAdminOrdersRepository(
+        api((_) => {...order, 'status': 'cancelled'}),
+      ).changeStatus(
+        'o-1',
+        OrderStatus.cancelled,
+        cancelReason: 'El cliente no respondió',
+      );
+
+      expect(jsonDecode(sent.single.body), {
+        'status': 'cancelled',
+        'cancelReason': 'El cliente no respondió',
+      });
+    });
+
+    test('proponer el envío y aceptar la contrapropuesta', () async {
+      final repository = HttpAdminOrdersRepository(
+        api(
+          (_) => {
+            ...order,
+            'status': 'pendingConfirmation',
+            'deliveryFeeStatus': 'waitingCustomer',
+            'deliveryFee': '6.2',
+            'deliveryDistanceKm': 3.2,
+          },
+        ),
+      );
+
+      final proposed = await repository.proposeDeliveryFee('o-1', 620);
+      await repository.acceptCounter('o-1', offerId: 'of-2');
+
+      expect(
+        [for (final r in sent) (r.method, r.url.path)],
+        [
+          ('POST', '/orders/o-1/delivery-fee'),
+          ('POST', '/orders/o-1/delivery-fee/accept-counter'),
+        ],
+      );
+      expect(jsonDecode(sent[0].body), {'amount': 6.2});
+      expect(jsonDecode(sent[1].body), {'offerId': 'of-2'});
+      expect(
+        proposed.order.deliveryFeeStatus,
+        DeliveryFeeStatus.waitingCustomer,
+      );
+      expect(proposed.order.deliveryDistanceKm, 3.2);
     });
   });
 
