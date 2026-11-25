@@ -4,11 +4,20 @@ import '../../common/money.dart';
 import '../../theme/neils_theme.dart';
 import '../../theme/palette.dart';
 
+/// El envío en el ticket, a domicilio: el estimado (null si lo calcula la
+/// tienda) y si la dirección queda fuera de la zona habitual.
+typedef TicketDelivery = ({int? estimateCents, bool outsideZone});
+
 /// El resumen del carrito, como un ticket: sobre el panel cálido
 /// ([NeilsPalette.surfaceAlt]) y con el borde de arriba perforado. Siempre
 /// "Subtotal", "Total estimado" y la nota de que el precio final lo confirma
 /// la tienda; "Descuentos" (las promociones) y el vale ("Vale: S/ 10
 /// menos"), cada uno en su línea y solo si descuentan algo.
+///
+/// A domicilio ([delivery]), el envío: "Envío estimado" con el monto (o
+/// "Gratis") y "Lo confirma la tienda."; sin estimado, "Envío: lo calcula la
+/// tienda al recibir tu pedido"; fuera de la zona, el aviso. [totalCents] ya
+/// suma el estimado.
 class CartTicket extends StatelessWidget {
   const CartTicket({
     super.key,
@@ -17,7 +26,11 @@ class CartTicket extends StatelessWidget {
     required this.totalCents,
     this.voucherName,
     this.voucherDiscountCents = 0,
+    this.delivery,
   });
+
+  /// Null con recojo en tienda: nada del envío.
+  final TicketDelivery? delivery;
 
   final int subtotalCents;
 
@@ -69,6 +82,10 @@ class CartTicket extends StatelessWidget {
                   color: palette.positive,
                 ),
               ],
+              if (delivery case final delivery?) ...[
+                const SizedBox(height: 4),
+                ..._delivery(delivery, row, text, palette),
+              ],
               const SizedBox(height: 10),
               Divider(height: 1, color: palette.line),
               const SizedBox(height: 10),
@@ -97,6 +114,37 @@ class CartTicket extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Las líneas del envío del ticket.
+List<Widget> _delivery(
+  TicketDelivery delivery,
+  Widget Function(String label, String amount, {Color? color}) row,
+  TextTheme text,
+  NeilsPalette palette,
+) {
+  final muted = text.bodyMedium?.copyWith(color: palette.inkMuted);
+  if (delivery.outsideZone) {
+    return [
+      Text(
+        'Estás fuera de nuestra zona habitual: la tienda te dirá si llega y '
+        'cuánto cuesta',
+        style: muted,
+      ),
+    ];
+  }
+  return switch (delivery.estimateCents) {
+    final estimate? => [
+      row('Envío estimado', estimate == 0 ? 'Gratis' : formatSoles(estimate)),
+      Text(
+        'Lo confirma la tienda.',
+        style: text.bodySmall?.copyWith(color: palette.inkMuted),
+      ),
+    ],
+    null => [
+      Text('Envío: lo calcula la tienda al recibir tu pedido', style: muted),
+    ],
+  };
 }
 
 /// Un rectángulo con el borde de arriba perforado: medios círculos de

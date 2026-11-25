@@ -31,7 +31,8 @@ class PlacedOrderNotifier extends Notifier<Order?> {
 }
 
 /// Los pedidos de la cuenta abierta, página a página, con su búsqueda y
-/// sus filtros. Se vuelve a cargar si cambia la cuenta.
+/// sus filtros. Se vuelve a cargar si cambia la cuenta. Desde aquí el
+/// cliente responde el envío de un pedido.
 final myOrdersProvider = AsyncNotifierProvider.autoDispose
     .family<MyOrdersNotifier, PageList<Order>, MyOrdersFilter>(
       MyOrdersNotifier.new,
@@ -77,6 +78,58 @@ class MyOrdersNotifier extends AsyncNotifier<PageList<Order>> {
     } catch (_) {
       state = AsyncData(current);
       rethrow;
+    }
+  }
+
+  /// Acepta la última propuesta de envío de la tienda.
+  Future<void> acceptDeliveryFee(Order order) => _respond(
+    order,
+    (repository, token) => repository.acceptDeliveryFee(
+      token,
+      order.id,
+      offerId: order.lastStoreOffer!.id,
+    ),
+  );
+
+  /// Propone [amountCents] (menos que la propuesta de la tienda), con un
+  /// comentario opcional.
+  Future<void> counterDeliveryFee(
+    Order order, {
+    required int amountCents,
+    String? comment,
+  }) => _respond(
+    order,
+    (repository, token) => repository.counterDeliveryFee(
+      token,
+      order.id,
+      offerId: order.lastStoreOffer!.id,
+      amountCents: amountCents,
+      comment: comment,
+    ),
+  );
+
+  /// No acepta el envío: el pedido se cancela o pasa a recojo.
+  Future<void> rejectDeliveryFee(Order order, DeliveryFeeRejection then) =>
+      _respond(
+        order,
+        (repository, token) => repository.rejectDeliveryFee(
+          token,
+          order.id,
+          offerId: order.lastOffer!.id,
+          then: then,
+        ),
+      );
+
+  /// Manda la respuesta y pone el pedido como quedó en su lugar de la
+  /// lista. Si falla, la lista queda como estaba y el error sale de aquí.
+  Future<void> _respond(
+    Order order,
+    Future<Order> Function(OrderRepository repository, String token) send,
+  ) async {
+    final token = await ref.read(authRepositoryProvider).idToken();
+    final updated = await send(ref.read(orderRepositoryProvider), token);
+    if (state.value case final current?) {
+      state = AsyncData(current.replace(updated, (o) => o.id == updated.id));
     }
   }
 

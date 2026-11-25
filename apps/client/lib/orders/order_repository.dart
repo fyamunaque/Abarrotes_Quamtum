@@ -18,6 +18,10 @@ typedef OrderLineRequest = ({
 /// Un producto del carrito para cotizar.
 typedef QuoteLineRequest = ({String productId, int quantity});
 
+/// Qué pasa con un pedido cuyo envío el cliente no acepta (`then` en
+/// `POST /orders/:id/delivery-fee/reject`).
+enum DeliveryFeeRejection { cancel, pickup }
+
 /// Los pedidos de la cuenta. Las rutas piden el ID token de Firebase. Los
 /// errores salen como `ApiFailure` (p. ej. 409 si un producto ya no tiene
 /// stock, con el mensaje del servidor).
@@ -43,6 +47,34 @@ abstract interface class OrderRepository {
     List<QuoteLineRequest> lines, {
     String? idToken,
     String? voucherId,
+    String? addressId,
+  });
+
+  /// El cliente acepta la propuesta [offerId] de la tienda: el envío queda
+  /// acordado y se suma al total. Devuelve el pedido como queda.
+  Future<Order> acceptDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+  });
+
+  /// El cliente propone [amountCents] (menos que la propuesta [offerId] de
+  /// la tienda), con un comentario opcional.
+  Future<Order> counterDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required int amountCents,
+    String? comment,
+  });
+
+  /// El cliente no acepta el envío ([offerId], la última propuesta): el
+  /// pedido se cancela o pasa a recojo en tienda, según [then].
+  Future<Order> rejectDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required DeliveryFeeRejection then,
   });
 
   /// Una página de los pedidos propios, los más recientes primero, con la

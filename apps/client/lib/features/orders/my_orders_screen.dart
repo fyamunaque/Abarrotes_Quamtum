@@ -19,6 +19,7 @@ import '../shared/error_message.dart';
 import '../shared/filter_chips.dart';
 import '../shared/info_line.dart';
 import '../shared/store_details.dart';
+import 'delivery_fee_panel.dart';
 import 'order_lines.dart';
 import 'order_tracker.dart';
 import '../../theme/palette.dart';
@@ -170,7 +171,11 @@ class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final order in list.items) ...[
-                      _OrderCard(order, key: ValueKey(order.id)),
+                      _OrderCard(
+                        order,
+                        filter: _filter,
+                        key: ValueKey(order.id),
+                      ),
                       const SizedBox(height: 16),
                     ],
                     ?more,
@@ -202,7 +207,11 @@ class _MyOrdersScreenState extends ConsumerState<MyOrdersScreen> {
                   Expanded(
                     child: KeyedSubtree(
                       key: const ValueKey('pedido-elegido'),
-                      child: _OrderCard(chosen, key: ValueKey(chosen.id)),
+                      child: _OrderCard(
+                        chosen,
+                        filter: _filter,
+                        key: ValueKey(chosen.id),
+                      ),
                     ),
                   ),
                 ],
@@ -478,10 +487,7 @@ class _OrderList extends StatelessWidget {
                 '${formatDateTime(context, order.createdAt)} · '
                 '${order.fulfillmentType.labelOf(order.status)}',
               ),
-              trailing: Text(
-                formatSoles(order.totalCents),
-                style: NeilsText.price(fontSize: 16),
-              ),
+              trailing: _OrderTotal(order, fontSize: 16),
             ),
           ],
         ],
@@ -491,9 +497,13 @@ class _OrderList extends StatelessWidget {
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard(this.order, {super.key});
+  const _OrderCard(this.order, {required this.filter, super.key});
 
   final Order order;
+
+  /// La búsqueda y los filtros de la lista: las respuestas del envío
+  /// actualizan el pedido en ella.
+  final MyOrdersFilter filter;
 
   @override
   Widget build(BuildContext context) {
@@ -531,10 +541,7 @@ class _OrderCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Text(
-                  formatSoles(order.totalCents),
-                  style: NeilsText.price(fontSize: 20),
-                ),
+                _OrderTotal(order, fontSize: 20),
               ],
             ),
             if (order.status == OrderStatus.readyForPickup) ...[
@@ -546,11 +553,20 @@ class _OrderCard extends StatelessWidget {
               status: order.status,
               fulfillmentType: order.fulfillmentType,
             ),
+            if (order.cancelReason case final reason?
+                when order.status == OrderStatus.cancelled) ...[
+              const SizedBox(height: 12),
+              InfoLine(icon: Icons.info_outline, text: 'Motivo: $reason'),
+            ],
             const SizedBox(height: 16),
             switch (order.fulfillmentType) {
               FulfillmentType.pickup => _PickupDetails(order),
               FulfillmentType.delivery => _DeliveryDetails(order),
             },
+            if (DeliveryFeePanel.showsFor(order)) ...[
+              const SizedBox(height: 16),
+              DeliveryFeePanel(order, filter: filter),
+            ],
             const SizedBox(height: 16),
             OrderLines(order: order),
             if (order.pointsEarned case final points? when points > 0) ...[
@@ -563,6 +579,36 @@ class _OrderCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// El total de un pedido; mientras el envío no está acordado, debajo "+
+/// envío por confirmar" (todavía no lo suma).
+class _OrderTotal extends StatelessWidget {
+  const _OrderTotal(this.order, {required this.fontSize});
+
+  final Order order;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = Text(
+      formatSoles(order.totalCents),
+      style: NeilsText.price(fontSize: fontSize),
+    );
+    if (!order.deliveryFeePending) return total;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        total,
+        Text(
+          '+ envío por confirmar',
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: context.palette.inkMuted),
+        ),
+      ],
     );
   }
 }

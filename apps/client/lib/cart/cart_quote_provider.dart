@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../addresses/address_providers.dart';
 import '../auth/auth_providers.dart';
 import '../orders/orders_providers.dart';
 import '../orders/quote.dart';
 import '../session/session.dart';
 import '../session/session_provider.dart';
 import 'cart.dart';
+import 'cart_address_provider.dart';
 import 'cart_provider.dart';
 import 'cart_voucher_provider.dart';
 
@@ -38,6 +40,17 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     );
     // El vale elegido, solo con cuenta.
     final voucherId = signedIn == null ? null : ref.watch(cartVoucherProvider);
+    // La dirección que muestra el carrito, para el estimado del envío (sin
+    // ella, o mientras cargan, el servidor usa la principal).
+    final addressId = signedIn == null
+        ? null
+        : switch (ref.watch(myAddressesProvider).value) {
+            final addresses? => cartAddressOf(
+              addresses,
+              ref.watch(cartAddressProvider),
+            )?.id,
+            null => null,
+          };
     if (cart.isEmpty) return null;
 
     // Si el carrito cambia antes, esta vuelta se descarta y el timer se
@@ -61,7 +74,12 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     ];
     final quote = await ref
         .read(orderRepositoryProvider)
-        .quote(requested, idToken: token, voucherId: voucherId);
+        .quote(
+          requested,
+          idToken: token,
+          voucherId: voucherId,
+          addressId: addressId,
+        );
     return quote.forRequest(requested, owner: signedIn?.$1);
   }
 }

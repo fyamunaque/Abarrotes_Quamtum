@@ -7,8 +7,9 @@ import 'order_filter.dart';
 import 'order_repository.dart';
 import 'quote.dart';
 
-/// [OrderRepository] contra `POST /orders`, `POST /orders/quote` y
-/// `GET /orders/mine`.
+/// [OrderRepository] contra `POST /orders`, `POST /orders/quote`,
+/// `GET /orders/mine` y las respuestas del cliente al envío
+/// (`POST /orders/:id/delivery-fee/accept|counter|reject`).
 class HttpOrderRepository implements OrderRepository {
   HttpOrderRepository(this._api);
 
@@ -56,6 +57,7 @@ class HttpOrderRepository implements OrderRepository {
     List<QuoteLineRequest> lines, {
     String? idToken,
     String? voucherId,
+    String? addressId,
   }) async {
     final json = await _api.post(
       '/orders/quote',
@@ -65,11 +67,62 @@ class HttpOrderRepository implements OrderRepository {
             {'productId': line.productId, 'quantity': line.quantity},
         ],
         'voucherId': ?voucherId,
+        // Para el estimado del envío (sin ella, el servidor usa la
+        // principal).
+        'addressId': ?addressId,
       },
       idToken: idToken,
       fallback: 'No pudimos calcular las promociones.',
     );
     return decodeResponse(() => Quote.fromJson(json).forRequest(lines));
+  }
+
+  @override
+  Future<Order> acceptDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+  }) => _deliveryFee(idToken, orderId, 'accept', {'offerId': offerId});
+
+  @override
+  Future<Order> counterDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required int amountCents,
+    String? comment,
+  }) => _deliveryFee(idToken, orderId, 'counter', {
+    'offerId': offerId,
+    'amount': amountCents / 100,
+    'comment': ?comment,
+  });
+
+  @override
+  Future<Order> rejectDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required DeliveryFeeRejection then,
+  }) => _deliveryFee(idToken, orderId, 'reject', {
+    'offerId': offerId,
+    'then': then.name,
+  });
+
+  /// `POST /orders/:id/delivery-fee/<action>`: devuelve el pedido como
+  /// queda.
+  Future<Order> _deliveryFee(
+    String idToken,
+    String orderId,
+    String action,
+    Map<String, Object?> body,
+  ) async {
+    final json = await _api.post(
+      '/orders/${Uri.encodeComponent(orderId)}/delivery-fee/$action',
+      body,
+      idToken: idToken,
+      fallback: 'No se pudo responder el envío.',
+    );
+    return decodeResponse(() => Order.fromJson(json));
   }
 
   @override

@@ -100,7 +100,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final quoted = ref.watch(cartQuoteProvider);
     final quote = shownQuote(cart, quoted, ref.watch(sessionProvider));
     final quoteFailed = quoted.hasError && !quoted.isLoading;
-    final totalCents = quote?.totalCents ?? cart.totalCents;
+    // A domicilio, el envío: el estimado se suma al total (fuera de la zona,
+    // no: la tienda dirá si llega).
+    final toDoor =
+        ref.watch(checkoutProvider.select((c) => c.fulfillmentType)) ==
+        FulfillmentType.delivery;
+    final outsideZone = quote?.delivery?.outsideZone ?? false;
+    final TicketDelivery? delivery = toDoor
+        ? (
+            estimateCents: outsideZone ? null : quote?.delivery?.estimateCents,
+            outsideZone: outsideZone,
+          )
+        : null;
+    final totalCents =
+        (quote?.totalCents ?? cart.totalCents) + (delivery?.estimateCents ?? 0);
     final width = MediaQuery.sizeOf(context).width;
     final withBar = !cart.isEmpty && width < CartScreen.checkoutBarBelow;
     final twoColumns = width >= CartScreen.twoColumnsFrom;
@@ -152,6 +165,7 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           totalCents: totalCents,
           voucherName: quote?.voucher?.name,
           voucherDiscountCents: quote?.voucherDiscountCents ?? 0,
+          delivery: delivery,
         ),
         if (quote?.pointsEstimate case final points? when points > 0)
           _PointsNote(points),
