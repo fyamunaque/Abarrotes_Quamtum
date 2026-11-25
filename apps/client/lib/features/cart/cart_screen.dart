@@ -105,11 +105,18 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final toDoor =
         ref.watch(checkoutProvider.select((c) => c.fulfillmentType)) ==
         FulfillmentType.delivery;
-    final outsideZone = quote?.delivery?.outsideZone ?? false;
+    // Si la cotización es de otra dirección (se acaba de cambiar), su
+    // envío no es el de esta: "Calculando el envío…" hasta que llegue.
+    final pending =
+        quote != null &&
+        quote.addressId != ref.watch(cartDeliveryAddressIdProvider);
+    final shipping = pending ? null : quote?.delivery;
+    final outsideZone = shipping?.outsideZone ?? false;
     final TicketDelivery? delivery = toDoor
         ? (
-            estimateCents: outsideZone ? null : quote?.delivery?.estimateCents,
+            estimateCents: outsideZone ? null : shipping?.estimateCents,
             outsideZone: outsideZone,
+            pending: pending,
           )
         : null;
     final totalCents =

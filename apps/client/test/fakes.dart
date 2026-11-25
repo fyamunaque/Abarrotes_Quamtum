@@ -1265,6 +1265,14 @@ class FakeOrderRepository implements OrderRepository {
   /// El envío que dice la cotización por defecto (null: no lo manda).
   QuoteDelivery? deliveryEstimate;
 
+  /// Si está, el envío de la cotización según la dirección pedida (en
+  /// lugar de [deliveryEstimate]).
+  QuoteDelivery? Function(String? addressId)? deliveryEstimateFor;
+
+  /// Si está, cada cotización espera a que se complete (para verla
+  /// cargando).
+  Completer<void>? quoteGate;
+
   /// Cada respuesta del cliente al envío: (`accept`, `counter`, `cancel` o
   /// `pickup`, el pedido, la propuesta).
   final feeActions = <(String, String, String)>[];
@@ -1282,6 +1290,7 @@ class FakeOrderRepository implements OrderRepository {
     quotes.add((lines, idToken));
     quoteVoucherIds.add(voucherId);
     quoteAddressIds.add(addressId);
+    if (quoteGate case final gate?) await gate.future;
     if (quoteFailure case final failure?) throw failure;
     if (quoteWith case final quoteWith?) {
       return quoteWith(lines).forRequest(lines);
@@ -1344,7 +1353,10 @@ class FakeOrderRepository implements OrderRepository {
       pointsEstimate: pointsEstimate,
       vouchers: usable,
       voucher: applied,
-      delivery: deliveryEstimate,
+      delivery: switch (deliveryEstimateFor) {
+        final estimateFor? => estimateFor(addressId),
+        null => deliveryEstimate,
+      },
     );
   }
 

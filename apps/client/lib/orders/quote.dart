@@ -19,6 +19,7 @@ class Quote {
     this.vouchers = const [],
     this.voucher,
     this.delivery,
+    this.addressId,
   });
 
   /// Lanza [FormatException] si [json] no tiene esa forma.
@@ -103,16 +104,21 @@ class Quote {
   /// cuántos km y si queda fuera de la zona habitual.
   final QuoteDelivery? delivery;
 
+  /// A qué dirección guardada se cotizó el envío (null: la principal del
+  /// servidor). Si el carrito ya va a otra, [delivery] no es el suyo.
+  final String? addressId;
+
   /// Lo que descuenta el vale (va incluido en [discountCents]).
   int get voucherDiscountCents => voucher?.discountCents ?? 0;
 
   /// Lo que ahorran solo las promociones.
   int get promotionDiscountCents => discountCents - voucherDiscountCents;
 
-  /// La misma, con lo que se pidió y para quién.
+  /// La misma, con lo que se pidió, para quién y a qué dirección.
   Quote forRequest(
     List<({String productId, int quantity})> lines, {
     String? owner,
+    String? addressId,
   }) => Quote(
     lines: this.lines,
     subtotalCents: subtotalCents,
@@ -125,6 +131,7 @@ class Quote {
     vouchers: vouchers,
     voucher: voucher,
     delivery: delivery,
+    addressId: addressId,
   );
 
   /// La línea de [productId] que se compra (no un regalo), si está.

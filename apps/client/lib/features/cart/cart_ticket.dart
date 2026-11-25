@@ -6,7 +6,13 @@ import '../../theme/palette.dart';
 
 /// El envío en el ticket, a domicilio: el estimado (null si lo calcula la
 /// tienda) y si la dirección queda fuera de la zona habitual.
-typedef TicketDelivery = ({int? estimateCents, bool outsideZone});
+typedef TicketDelivery = ({
+  int? estimateCents,
+  bool outsideZone,
+
+  /// Mientras llega el envío de la dirección que se acaba de elegir.
+  bool pending,
+});
 
 /// El resumen del carrito, como un ticket: sobre el panel cálido
 /// ([NeilsPalette.surfaceAlt]) y con el borde de arriba perforado. Siempre
@@ -124,6 +130,9 @@ List<Widget> _delivery(
   NeilsPalette palette,
 ) {
   final muted = text.bodyMedium?.copyWith(color: palette.inkMuted);
+  if (delivery.pending) {
+    return [Text('Calculando el envío…', style: muted)];
+  }
   if (delivery.outsideZone) {
     return [
       Text(

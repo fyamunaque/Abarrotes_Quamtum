@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../addresses/address_providers.dart';
 import '../auth/auth_providers.dart';
 import '../orders/orders_providers.dart';
 import '../orders/quote.dart';
@@ -42,15 +41,7 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     final voucherId = signedIn == null ? null : ref.watch(cartVoucherProvider);
     // La dirección que muestra el carrito, para el estimado del envío (sin
     // ella, o mientras cargan, el servidor usa la principal).
-    final addressId = signedIn == null
-        ? null
-        : switch (ref.watch(myAddressesProvider).value) {
-            final addresses? => cartAddressOf(
-              addresses,
-              ref.watch(cartAddressProvider),
-            )?.id,
-            null => null,
-          };
+    final addressId = ref.watch(cartDeliveryAddressIdProvider);
     if (cart.isEmpty) return null;
 
     // Si el carrito cambia antes, esta vuelta se descarta y el timer se
@@ -80,7 +71,11 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
           voucherId: voucherId,
           addressId: addressId,
         );
-    return quote.forRequest(requested, owner: signedIn?.$1);
+    return quote.forRequest(
+      requested,
+      owner: signedIn?.$1,
+      addressId: addressId,
+    );
   }
 }
 

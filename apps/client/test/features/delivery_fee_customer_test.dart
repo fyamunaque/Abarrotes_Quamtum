@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +56,7 @@ void main() {
     Size size = const Size(800, 1400),
     Cart cart = const Cart(),
     void Function(FakeOrderRepository orders)? prepare,
+    List<CustomerAddress> saved = const [casa],
     ThemePreference appearance = ThemePreference.light,
   }) async {
     tester.view.physicalSize = size;
@@ -63,7 +66,7 @@ void main() {
     // varias.
     await tester.pumpWidget(const SizedBox());
     final catalog = FakeCatalogRepository();
-    final addresses = FakeAddressRepository([casa]);
+    final addresses = FakeAddressRepository(saved);
     orders = FakeOrderRepository(catalog)..addressBook = addresses;
     prepare?.call(orders);
     await tester.pumpWidget(
@@ -185,6 +188,54 @@ void main() {
       expect(find.textContaining('Envío'), findsNothing);
       expect(find.text(formatSoles(items)), findsWidgets);
     });
+
+    testWidgets(
+      'al cambiar de dirección, no muestra el estimado de la anterior',
+      (tester) async {
+        const trabajo = CustomerAddress(
+          id: 'dir-trabajo',
+          kind: AddressKind.work,
+          line: 'Av. Javier Prado Este 2465, San Borja',
+          latitude: -12.09,
+          longitude: -77.0,
+        );
+        await pumpApp(
+          tester,
+          at: Routes.cart,
+          cart: cart,
+          saved: const [casa, trabajo],
+          prepare: (orders) =>
+              orders.deliveryEstimateFor = (addressId) => switch (addressId) {
+                'dir-trabajo' => (
+                  estimateCents: 1200,
+                  distanceKm: 8.1,
+                  outsideZone: false,
+                ),
+                _ => (estimateCents: 620, distanceKm: 3.2, outsideZone: false),
+              },
+        );
+        expect(find.text(formatSoles(620)), findsOneWidget);
+
+        // La cotización de la otra dirección tarda.
+        orders.quoteGate = Completer<void>();
+        await tester.tap(find.text('Cambiar'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Trabajo'));
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+
+        expect(orders.quoteAddressIds.last, 'dir-trabajo');
+        expect(find.text(formatSoles(620)), findsNothing);
+        expect(find.text(formatSoles(items + 620)), findsNothing);
+        expect(find.text('Calculando el envío…'), findsOneWidget);
+
+        orders.quoteGate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text(formatSoles(1200)), findsOneWidget);
+        expect(find.text(formatSoles(items + 1200)), findsWidgets);
+      },
+    );
 
     testWidgets('el envío gratis dice Gratis', (tester) async {
       await pumpApp(
