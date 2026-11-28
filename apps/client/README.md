@@ -213,8 +213,17 @@ de pedido recibido) usa `palette.positive`.
   o, en el carrito, "Regalo". En la fila y la tarjeta va en lugar de "Disponible"
   (`TagOrStock`); los avisos de stock ("Últimas 4", "Agotado") se ven igual al lado.
 - `ProductRows` y `ProductTile` (la fila del teléfono) y `ProductCard` (la tarjeta de escritorio).
-- `CampaignBand` (`features/home/campaign_band.dart`): la franja roja de la campaña; sale de
-  `onSalePageProvider`, el mismo pedido que la pestaña Promos.
+- `BannerCarousel` (`features/home/banner_carousel.dart`): los banners en su marco (4:1; en el
+  teléfono 4:3 con su imagen o 4:1 con la de escritorio), completos sobre el color del marco, con
+  flechas en escritorio, deslizar en el teléfono y puntitos. `BrandBanner`, en el mismo marco, es
+  lo que sale sin banners.
+- `ProductShelf` (`features/home/product_shelf.dart`): la barra roja con el título y "Ver todo",
+  y hasta 12 `ProductCard` en una fila (en escritorio, unas 5 a la vista con flechas y puntitos de
+  página; en el teléfono, de 168 px con la siguiente asomando). Cargando, tarjetas grises.
+- `CategoryCircles` (`features/home/category_circles.dart`): un círculo por categoría con su foto
+  (sin foto, su color y la inicial) y el nombre debajo.
+- `DiscountBadge` (en `product_card.dart`): el "-16%" sobre la foto de la tarjeta cuando el
+  precio de promoción es menor (`Product.discountPercent`, redondeado, desde 1 %).
 - `CartTicket` (`features/cart/cart_ticket.dart`): el resumen del carrito.
 - `CartNotice` (`features/cart/cart_notice.dart`): el aviso al agregar al carrito o editar la
   cantidad. Una tarjeta flotante con borde fino: la foto, "Agregado al carrito" (o "Ahora llevas 3",
@@ -252,10 +261,11 @@ nada aparece al hacer scroll.
   `productHeroTag`). El detalle entra con un fundido de 300 ms (`productPage`, en
   `router/navigation.dart`) y muestra de entrada el producto de la lista (`openProduct`, con
   `extra`) mientras trae el actualizado. Las demás pantallas cambian sin transición: go_router 18
-  busca el `MaterialApp` de `material_ui` y arma sus páginas sin animación.
-- **La entrada de la portada** (escritorio), una vez por sesión (`homeEntranceProvider`): el
-  titular sube 12 px desde transparente y la foto se asienta de 1,03 a 1, en 600 ms. No bloquea
-  nada: se puede buscar mientras tanto.
+  busca el `MaterialApp` de `material_ui` y arma sus páginas sin animación. Si un producto está
+  en dos estantes de la portada, viaja la foto del de más arriba (`ProductShelf.withoutHero`).
+- **El carrusel de la portada** pasa al siguiente banner cada 6 s (300 ms de deslizamiento) y
+  vuelve al primero después del último. Se detiene con el puntero encima o mientras el dedo lo
+  toca; con "reducir animaciones" no avanza solo (las flechas y el dedo, sí).
 - **El precio VIP** entra una vez, de 0,97 y transparente a su tamaño.
 - **El seguimiento de pedido** (`OrderTracker`): los pasos del tipo de entrega del pedido
   (`FulfillmentType.steps`): a domicilio, Por confirmar → Confirmado → En camino →
@@ -285,7 +295,7 @@ flutter run -d chrome   # y abrir /vitrina
 
 | Ruta | Quién | Qué |
 |---|---|---|
-| `/` | Cualquiera | Portada para negocios. En escritorio: el titular "Insumos para restaurantes y cafeterías" (`BrandHero`, con la foto en diagonal), "Embutidos, lácteos, panes y abarrotes, con entrega a tu negocio o recojo en tienda.", "Atendemos <horario>" (de `GET /store`; sin horario, no aparece), "Ver catálogo" y "Ver promociones"; debajo, las pestañas (`ProductTabs`) **Frecuentes** ("Reposición habitual": `GET /products/frequent`, solo con cuenta), **Sugeridos** ("Lo más pedido": `GET /products/suggested`) y **Promos** ("Promociones de hoy": `GET /products?onSale=true`), en tarjetas; la franja de la campaña (`CampaignBand`: la primera promoción por cantidad del día, cuántos productos están en promoción hoy y "Ver promociones"), "Nuestras categorías" (`CategoryCard`, con los pares de `context.palette.placeholderPairs` en orden para que dos vecinas no se repitan, que abren `/catalogo?categoria=<id>`) y el pie con el nombre, la dirección de la tienda y los enlaces (`StoreFooter`). Arranca en Frecuentes si la cuenta tiene alguno (con su indicador mientras carga); si no, en Sugeridos; para el lector de pantalla, el grupo se llama "Productos"; Frecuentes vacía dice "Cuando hagas tu primer pedido, aquí verás lo que más pides.". Se ven hasta 8, con "Ver más" (en Promos, "Ver todas las promociones"). En el teléfono: "Buenos días, Ana" (o tardes, o noches, según la hora de Lima: `greetingFor`; sin cuenta, solo el saludo), el buscador, las mismas pestañas en filas (`ProductTile` dentro de `ProductRows`), la franja y las categorías en una fila. Para una cuenta VIP, debajo sus ofertas exclusivas, que no se repiten en las promociones. Las fotos grandes salen de `BrandImages` (sin foto, el bloque rojo con el logo en blanco). Deslizar hacia abajo vuelve a pedir el perfil, las categorías, las promociones, Frecuentes y Sugeridos |
+| `/` | Cualquiera | Portada para negocios, como las tiendas mayoristas (`HomeScreen`). Arriba, de borde a borde (`PublicScaffold.top`), el carrusel de banners (`BannerCarousel`, los de `GET /banners/active` con lugar `carousel`); sin banners, o si no cargan, el banner de la marca (`BrandBanner`: "Insumos para restaurantes y cafeterías", "Atendemos <horario>" de `GET /store` y "Ver catálogo"). Debajo, en el ancho del contenido: "Compra por categorías" (`CategoryCircles`, con "Ver todas") y los estantes (`ProductShelf`): "Tu reposición habitual" (`GET /products/frequent`, solo con cuenta), "Promociones de la semana" (`GET /products?onSale=true`, sin las ofertas exclusivas de un VIP; "Ver todas" lleva a Promociones), el banner intermedio (los de lugar `middle`; sin ninguno, nada), "Lo más pedido" (`GET /products/suggested`; "Ver catálogo") y uno por categoría (`categoryShelfProvider`: sus primeros 12; se piden al bajar, con `LazyReveal`). Un estante vacío o que falla no ocupa lugar. Luego las ofertas exclusivas de una cuenta VIP y, en escritorio, el pie (`StoreFooter`). En el teléfono: el buscador arriba del carrusel (que usa la imagen de teléfono de cada banner), los círculos y los estantes en filas que se deslizan con el dedo. Deslizar hacia abajo vuelve a pedir el perfil, los banners, las categorías, los estantes y las ofertas |
 | `/login` | Cualquiera | Ingreso |
 | `/registro` | Cualquiera | Crear una cuenta: nombre, correo, celular (9 dígitos que empiezan con 9), DNI opcional (con el mensaje de para qué sirve: confirmar quién recibe o recoge el pedido), una contraseña de al menos 8 caracteres con letras y números (con un indicador de seguridad: débil, media o fuerte) repetida, y aceptar los términos de uso y la política de privacidad (`legal/legal_texts.dart`, con su versión; se leen en un diálogo sin perder lo escrito). Crea la cuenta y después guarda celular, DNI y términos (`PATCH /users/me`). Si eso falla (p. ej. el DNI ya está en otra cuenta), la cuenta queda creada y lo escrito pasa a "Mi cuenta" con el error (`pendingProfileProvider`) |
 | `/mi-cuenta?from=...` | Cualquier cuenta | El celular, el DNI y los términos (si falta aceptar la versión vigente, la casilla; si no, cuándo se aceptaron). Se llega desde el menú de la cuenta o tocando el nombre en la barra. Un cliente que ingresa con la cuenta incompleta (sin celular o sin los términos vigentes, `profileComplete`) pasa por aquí y, al guardar, sigue a donde iba (`from`, solo rutas de la app). El personal va al panel como siempre. Debajo, "Mis códigos" (`MyCodesSection`, con `myPromoCodesProvider` sobre `/promo-codes/mine` y `/promo-codes/redeem`): "Escribe tu código" (en mayúsculas al escribir) con "Activar" y el error del servidor debajo del campo ("El código no existe o ya no está vigente"), y cada código activo con lo que da ("2x1 en Arroz extra 5 kg"), la compra mínima si tiene, "Vence el 30 nov 2026" y "Te quedan 2 usos" (o "Sin límite de usos"). Activar uno vuelve a cotizar el carrito. Con `seccion=codigos` (desde el carrito), "Mis códigos" va arriba y, al activar, vuelve a `from` |

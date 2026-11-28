@@ -38,6 +38,7 @@ void main() {
     Product product, {
     int inCart = 0,
     bool reduceMotion = false,
+    bool hero = true,
   }) {
     container = ProviderContainer(
       overrides: [
@@ -61,7 +62,7 @@ void main() {
               body: Center(
                 child: SizedBox(
                   width: 240,
-                  child: ProductCard(product: product),
+                  child: ProductCard(product: product, hero: hero),
                 ),
               ),
             ),
@@ -459,5 +460,58 @@ void main() {
       find.ancestor(of: find.byType(ProductPhoto), matching: find.byType(Hero)),
     );
     expect(hero.tag, productHeroTag(rice));
+  });
+
+  testWidgets('sin hero, la foto no es un Hero', (tester) async {
+    await pumpCard(tester, rice, hero: false);
+
+    expect(find.byType(Hero), findsNothing);
+    expect(find.byType(ProductPhoto), findsOneWidget);
+  });
+
+  group('el porcentaje de descuento', () {
+    const hotDog = Product(
+      id: 'hotdog',
+      name: 'Hot dog de pollo Suiza 200 g',
+      priceCents: 263,
+      promoPriceCents: 220,
+      stock: 4,
+    );
+
+    testWidgets('-16% en la tarjeta', (tester) async {
+      await pumpCard(tester, hotDog);
+
+      final badge = find.text('-16%');
+      expect(badge, findsOneWidget);
+      // Arriba a la izquierda, sobre la foto.
+      final photo = tester.getRect(find.byType(ProductPhoto));
+      final rect = tester.getRect(badge);
+      expect(photo.contains(rect.topLeft), isTrue);
+      expect(rect.left - photo.left, lessThan(20));
+      expect(rect.top - photo.top, lessThan(20));
+    });
+
+    testWidgets('sin promoción, sin porcentaje', (tester) async {
+      await pumpCard(tester, rice);
+
+      expect(find.textContaining('%'), findsNothing);
+    });
+
+    testWidgets('un descuento que no llega al 1 %, sin porcentaje', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        const Product(
+          id: 'casi',
+          name: 'Casi igual',
+          priceCents: 1000,
+          promoPriceCents: 996,
+          stock: 4,
+        ),
+      );
+
+      expect(find.textContaining('%'), findsNothing);
+    });
   });
 }

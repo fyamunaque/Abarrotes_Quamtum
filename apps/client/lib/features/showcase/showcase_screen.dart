@@ -13,7 +13,7 @@ import '../catalog/product_grid.dart';
 import '../catalog/product_tile.dart';
 import '../catalog/promo_tag.dart';
 import '../catalog/stock_note.dart';
-import '../home/campaign_band.dart';
+import '../home/brand_banner.dart';
 import '../orders/order_tracker.dart';
 import '../shared/brand.dart';
 import '../shared/brand_hero.dart';
@@ -102,8 +102,8 @@ class _ShowcaseScreenState extends State<ShowcaseScreen> {
             note: 'Atendemos de lunes a sábado de 8 a 20 h',
             actions: [],
           ),
-          section('Franja de la campaña'),
-          const CampaignBand(),
+          section('Banner de la marca (la portada sin banners)'),
+          const BrandBanner(),
           section('Categorías'),
           Row(
             children: [
