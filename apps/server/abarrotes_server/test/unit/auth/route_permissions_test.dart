@@ -178,6 +178,7 @@ void main() {
       'DELETE /promo-codes/:id': 'promotions.manage',
       'GET /inventory/movements': 'inventory.view',
       'POST /inventory/movements': 'inventory.adjust',
+      'POST /inventory/receipts': 'inventory.adjust',
       'GET /inventory/alerts/low-stock': 'inventory.view',
       'GET /inventory/alerts/expiring': 'inventory.view',
       'POST /orders': 'cuenta',

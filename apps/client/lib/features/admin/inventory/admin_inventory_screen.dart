@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../admin/inventory/inventory_providers.dart';
 import '../../../admin/inventory/movement.dart';
+import '../../../admin/inventory/receipt.dart';
 import '../../../session/session_provider.dart';
 import '../../../session/staff_permission.dart';
 import '../../shared/date_format.dart';
@@ -17,11 +18,13 @@ import '../shared/panel_note.dart';
 import '../shared/refresh_button.dart';
 import '../shared/search_field.dart';
 import 'movement_form.dart';
+import 'receipt_import_form.dart';
 
 /// El historial de movimientos de stock (el más reciente primero), con la
 /// búsqueda (producto, SKU o N.º de pedido) y los filtros por origen,
-/// categoría y fechas. Con `inventory.adjust`, "Registrar movimiento":
-/// entradas, salidas y ajustes.
+/// categoría y fechas. Con `inventory.adjust`, "Registrar movimiento"
+/// (entradas, salidas y ajustes) e "Importar entrada" (la entrada de
+/// mercadería de un Excel).
 class AdminInventoryScreen extends ConsumerStatefulWidget {
   const AdminInventoryScreen({super.key});
 
@@ -91,6 +94,29 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
       );
   }
 
+  Future<void> _import() async {
+    final notifier = ref.read(movementsProvider(_filter).notifier);
+    final loaded = await showAdminForm<ReceiptPreview>(
+      context,
+      title: 'Importar entrada',
+      builder: (_) => ReceiptImportForm(
+        onPreview: notifier.previewReceipt,
+        onReceive: notifier.receive,
+      ),
+    );
+    if (loaded == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Cargaste la entrada: ${productsLabel(loaded.lines.length)}, '
+            '${unitsLabel(loaded.units)}',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = movementsProvider(_filter);
@@ -102,6 +128,12 @@ class _AdminInventoryScreenState extends ConsumerState<AdminInventoryScreen> {
       title: 'Inventario',
       actions: [
         RefreshButton(onRefresh: ref.read(provider.notifier).refresh),
+        if (canAdjust)
+          OutlinedButton.icon(
+            onPressed: _import,
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Importar entrada'),
+          ),
         if (canAdjust)
           FilledButton.icon(
             onPressed: _record,

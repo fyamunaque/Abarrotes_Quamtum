@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_providers.dart';
 import '../../common/page_list.dart';
 import '../paged_notifier.dart';
+import '../stats/stats_providers.dart';
 import 'inventory_repository.dart';
 import 'movement.dart';
+import 'receipt.dart';
 
 final inventoryRepositoryProvider = Provider<InventoryRepository>(
   (ref) => HttpInventoryRepository(ref.watch(authedApiProvider)),
@@ -57,5 +59,25 @@ class MovementsNotifier extends PagedNotifier<Movement> {
     final movement = await ref.read(inventoryRepositoryProvider).record(input);
     await goTo(1);
     return movement;
+  }
+
+  /// La vista previa de una entrada de mercadería; no cambia nada.
+  Future<ReceiptPreview> previewReceipt(List<ReceiptItem> items) =>
+      ref.read(inventoryRepositoryProvider).previewReceipt(items);
+
+  /// Carga la entrada, vuelve a la primera página (donde aparecen sus
+  /// movimientos) y recarga las alertas de stock, que cambian con ella.
+  Future<ReceiptPreview> receive(
+    List<ReceiptItem> items, {
+    String? reference,
+  }) async {
+    final loaded = await ref
+        .read(inventoryRepositoryProvider)
+        .receive(items, reference: reference);
+    ref
+      ..invalidate(lowStockProvider)
+      ..invalidate(expiringProvider);
+    await goTo(1);
+    return loaded;
   }
 }

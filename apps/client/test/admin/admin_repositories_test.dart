@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:neils/admin/categories/admin_categories_repository.dart';
 import 'package:neils/admin/inventory/inventory_repository.dart';
 import 'package:neils/admin/inventory/movement.dart';
+import 'package:neils/admin/inventory/receipt.dart';
 import 'package:neils/admin/orders/admin_orders_repository.dart';
 import 'package:neils/admin/products/admin_products_repository.dart';
 import 'package:neils/admin/products/product_input.dart';
@@ -566,6 +567,85 @@ void main() {
         'quantity': -3,
         'reason': 'Merma',
       });
+    });
+
+    const receipt = {
+      'items': [
+        {
+          'sku': '1001',
+          'productId': 'p-1',
+          'name': 'Arroz',
+          'quantity': 12,
+          'currentStock': 30,
+          'newStock': 42,
+        },
+      ],
+      'problems': [
+        {'sku': '9999', 'message': 'No hay un producto con el código 9999'},
+      ],
+    };
+
+    test('la vista previa de una entrada manda dryRun', () async {
+      final preview = await HttpInventoryRepository(api((_) => receipt))
+          .previewReceipt(const [(sku: '1001', quantity: 12)]);
+
+      expect(sent.single.method, 'POST');
+      expect(sent.single.url.path, '/inventory/receipts');
+      expect(jsonDecode(sent.single.body), {
+        'items': [
+          {'sku': '1001', 'quantity': 12},
+        ],
+        'dryRun': true,
+      });
+      final line = preview.lines.single;
+      expect(
+        (line.sku, line.productId, line.name, line.quantity),
+        ('1001', 'p-1', 'Arroz', 12),
+      );
+      expect((line.currentStock, line.newStock), (30, 42));
+      expect(preview.problems, [
+        (sku: '9999', message: 'No hay un producto con el código 9999'),
+      ]);
+    });
+
+    test('cargar la entrada manda la referencia, sin dryRun', () async {
+      await HttpInventoryRepository(
+        api((_) => {...receipt, 'problems': const []}, status: 201),
+      ).receive(const [(sku: '1001', quantity: 12)], reference: 'Guía 1');
+
+      expect(jsonDecode(sent.single.body), {
+        'reference': 'Guía 1',
+        'items': [
+          {'sku': '1001', 'quantity': 12},
+        ],
+        'dryRun': false,
+      });
+    });
+
+    test('el 400 con problemas al cargar llega como ReceiptRejected', () async {
+      final repository = HttpInventoryRepository(
+        api(
+          (_) => {
+            'message':
+                'La entrada tiene problemas: corrige el archivo y vuelve a '
+                'cargarla',
+            'problems': [
+              {'sku': '1002', 'message': 'El producto 1002 está dado de baja'},
+            ],
+          },
+          status: 400,
+        ),
+      );
+
+      await expectLater(
+        repository.receive(const [(sku: '1002', quantity: 3)]),
+        throwsA(
+          isA<ReceiptRejected>().having((e) => e.problems, 'problems', [
+            (sku: '1002', message: 'El producto 1002 está dado de baja'),
+          ]),
+        ),
+      );
+      expect(jsonDecode(sent.single.body), isNot(contains('reference')));
     });
   });
 

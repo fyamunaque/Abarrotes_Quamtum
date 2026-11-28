@@ -11,6 +11,9 @@ import 'package:neils/admin/categories/admin_categories_repository.dart';
 import 'package:neils/admin/inventory/inventory_providers.dart';
 import 'package:neils/admin/inventory/inventory_repository.dart';
 import 'package:neils/admin/inventory/movement.dart';
+import 'package:neils/admin/inventory/receipt.dart';
+import 'package:neils/admin/inventory/receipt_file.dart';
+import 'package:neils/admin/inventory/spreadsheet_picker.dart';
 import 'package:neils/admin/orders/admin_order.dart';
 import 'package:neils/admin/orders/admin_orders_repository.dart';
 import 'package:neils/admin/products/admin_products_repository.dart';
@@ -730,6 +733,121 @@ class FakeInventoryRepository implements InventoryRepository {
     );
     history.insert(0, movement);
     return movement;
+  }
+
+  /// Los ítems de cada vista previa de una entrada.
+  final previews = <List<ReceiptItem>>[];
+
+  /// Cada entrada cargada, con su referencia.
+  final receipts = <({List<ReceiptItem> items, String? reference})>[];
+
+  /// SKUs dados de baja (p. ej. después de la vista previa).
+  final retiredSkus = <String>{};
+
+  /// Con un Completer, la carga espera a que se complete (como una red
+  /// lenta).
+  Completer<void>? receiveGate;
+
+  @override
+  Future<ReceiptPreview> previewReceipt(List<ReceiptItem> items) async {
+    previews.add(items);
+    return _checkReceipt(items);
+  }
+
+  /// Como el servidor: todo o nada, con los mismos problemas.
+  @override
+  Future<ReceiptPreview> receive(
+    List<ReceiptItem> items, {
+    String? reference,
+  }) async {
+    await receiveGate?.future;
+    final checked = _checkReceipt(items);
+    if (checked.problems.isNotEmpty) throw ReceiptRejected(checked.problems);
+    receipts.add((items: items, reference: reference));
+    for (final line in checked.lines) {
+      final product = _products[line.productId]!;
+      stock[product.id] = line.newStock;
+      history.insert(
+        0,
+        Movement(
+          id: 'mov-${history.length + 1}',
+          type: MovementType.incoming,
+          quantity: line.quantity,
+          reason: reference == null
+              ? 'Entrada de mercadería'
+              : 'Entrada de mercadería · $reference',
+          createdAt: DateTime.utc(2026, 10, 4, 16),
+          productId: product.id,
+          productName: product.name,
+          sku: product.sku,
+          userName: 'Ana Staff',
+        ),
+      );
+    }
+    return checked;
+  }
+
+  ReceiptPreview _checkReceipt(List<ReceiptItem> items) {
+    final bySku = {for (final p in _products.values) p.sku: p};
+    final lines = <ReceiptPreviewLine>[];
+    final problems = <ReceiptProblem>[];
+    for (final (:sku, :quantity) in items) {
+      final product = bySku[sku];
+      if (product == null) {
+        problems.add((
+          sku: sku,
+          message: 'No hay un producto con el código $sku',
+        ));
+      } else if (!product.active || retiredSkus.contains(sku)) {
+        problems.add((sku: sku, message: 'El producto $sku está dado de baja'));
+      } else {
+        final current = stock[product.id]!;
+        lines.add(
+          ReceiptPreviewLine(
+            sku: sku,
+            productId: product.id,
+            name: product.name,
+            quantity: quantity,
+            currentStock: current,
+            newStock: current + quantity,
+          ),
+        );
+      }
+    }
+    return ReceiptPreview(lines: lines, problems: problems);
+  }
+}
+
+/// Elige siempre [file] (null: la persona cancela) y cuenta las veces.
+class FakeSpreadsheetPicker implements SpreadsheetPicker {
+  FakeSpreadsheetPicker(this.file);
+
+  PickedSpreadsheet? file;
+  int picks = 0;
+
+  @override
+  Future<PickedSpreadsheet?> pick() async {
+    picks++;
+    return file;
+  }
+}
+
+/// Devuelve [result] (un [ReceiptParse]) o lo lanza (un
+/// [ReceiptFileError]), y anota el nombre de cada archivo leído.
+class FakeReceiptFileReader implements ReceiptFileReader {
+  FakeReceiptFileReader(this.result);
+
+  final Object result;
+  final fileNames = <String>[];
+
+  @override
+  ReceiptParse read(List<int> bytes, {required String fileName}) {
+    fileNames.add(fileName);
+    return switch (result) {
+      final ReceiptParse parse => parse,
+      final ReceiptFileError error => throw error,
+      _ => throw ArgumentError(result),
+    };
   }
 }
 

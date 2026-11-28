@@ -7,11 +7,12 @@ import '../common/input_reader.dart';
 import '../common/pagination.dart';
 import '../generated/protocol.dart';
 import 'inventory_service.dart';
+import 'receipts.dart';
 import 'stock_alerts.dart';
 import 'stock_alerts_json.dart';
 
-/// Rutas de inventario: verlo pide `inventory.view` y registrar un
-/// movimiento, `inventory.adjust`.
+/// Rutas de inventario: verlo pide `inventory.view`; registrar un movimiento
+/// o cargar una entrada de mercadería, `inventory.adjust`.
 List<RouteEntry> inventoryRoutes(
   InventoryService inventory,
   StockAlerts alerts,
@@ -21,8 +22,31 @@ List<RouteEntry> inventoryRoutes(
       guards.require(Permission.inventoryView, ApiRoute(method, handler));
   Route adjust(Method method, ApiHandler handler) =>
       guards.require(Permission.inventoryAdjust, ApiRoute(method, handler));
+  final receipts = Receipts(inventory);
 
   return [
+    (
+      '/inventory/receipts',
+      adjust(Method.post, (session, request) async {
+        final (:reference, :items, :dryRun) = _readReceipt(
+          await readJsonBody(request),
+        );
+        if (dryRun) {
+          final checked = await receipts.check(session, items);
+          return jsonResponse(
+            200,
+            _receiptJson(checked.lines, checked.problems),
+          );
+        }
+        final lines = await receipts.receive(
+          session,
+          items,
+          reference: reference,
+          by: request.currentUser,
+        );
+        return jsonResponse(201, _receiptJson(lines, const []));
+      }),
+    ),
     (
       '/inventory/movements',
       adjust(Method.post, (session, request) async {
@@ -142,6 +166,73 @@ MovementInput _readMovement(Object? json) {
     reason: reason,
   );
 }
+
+/// Body de POST /inventory/receipts: `{reference?, items: [{sku, quantity}],
+/// dryRun}`, de 1 a 500 ítems, cada SKU una vez y cantidades de 1 a
+/// [_maxQuantity], el tope de un movimiento suelto.
+({String? reference, List<ReceiptItem> items, bool dryRun}) _readReceipt(
+  Object? json,
+) {
+  final body = InputReader.body(
+    json,
+    allowed: const {'reference', 'items', 'dryRun'},
+  );
+  final reference = body.text(
+    'reference',
+    maxLength: 80,
+    required: false,
+    nullable: true,
+  );
+  final readers = body.objects(
+    'items',
+    allowed: const {'sku', 'quantity'},
+    min: 1,
+    max: 500,
+  );
+  final items = [
+    for (final item in readers ?? const <InputReader>[])
+      (
+        sku: item.text('sku', maxLength: 50),
+        quantity: item.integer('quantity', min: 1, max: _maxQuantity),
+      ),
+  ];
+  final seen = <String>{};
+  final repeated = <String>{};
+  for (final (:sku, quantity: _) in items) {
+    if (sku != null && !seen.add(sku) && repeated.add(sku)) {
+      body.reject('items repite el código $sku');
+    }
+  }
+  final dryRun = body.boolean('dryRun');
+  body.check();
+  return (
+    reference: reference,
+    items: [
+      for (final item in items) (sku: item.sku!, quantity: item.quantity!),
+    ],
+    dryRun: dryRun!,
+  );
+}
+
+/// La entrada como la lee la app: cada línea con su producto y el stock de
+/// antes y de después, y los problemas.
+Map<String, Object?> _receiptJson(
+  List<ReceiptLine> lines,
+  List<ReceiptProblem> problems,
+) => {
+  'items': [
+    for (final line in lines)
+      {
+        'sku': line.product.sku,
+        'productId': line.product.id.toString(),
+        'name': line.product.name,
+        'quantity': line.quantity,
+        'currentStock': line.product.currentStock,
+        'newStock': line.newStock,
+      },
+  ],
+  'problems': problems.map(receiptProblemJson).toList(),
+};
 
 const _maxQuantity = 1000000;
 const _typeLabel = {

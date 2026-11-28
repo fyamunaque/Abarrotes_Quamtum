@@ -2,6 +2,7 @@ import '../../common/api_client.dart';
 import '../../common/days.dart';
 import '../../common/page_list.dart';
 import 'movement.dart';
+import 'receipt.dart';
 
 /// El historial de inventario y registrar movimientos (solo admin y staff).
 /// Los errores salen como `ApiFailure` (p. ej. 409 si una salida deja el
@@ -21,6 +22,14 @@ abstract interface class InventoryRepository {
   });
 
   Future<Movement> record(MovementInput input);
+
+  /// La vista previa de una entrada de mercadería: qué producto es cada SKU,
+  /// cómo queda su stock y qué no se puede cargar. No cambia nada.
+  Future<ReceiptPreview> previewReceipt(List<ReceiptItem> items);
+
+  /// Carga la entrada, toda o nada, con la [reference] del proveedor. Lanza
+  /// [ReceiptRejected] si alguna línea tiene un problema.
+  Future<ReceiptPreview> receive(List<ReceiptItem> items, {String? reference});
 }
 
 class HttpInventoryRepository implements InventoryRepository {
@@ -64,4 +73,45 @@ class HttpInventoryRepository implements InventoryRepository {
     );
     return decodeResponse(() => Movement.fromJson(json));
   }
+
+  @override
+  Future<ReceiptPreview> previewReceipt(List<ReceiptItem> items) async {
+    final json = await _api.post('/inventory/receipts', {
+      'items': _itemsJson(items),
+      'dryRun': true,
+    }, fallback: 'No se pudo revisar la entrada.');
+    return decodeResponse(
+      () => ReceiptPreview.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  @override
+  Future<ReceiptPreview> receive(
+    List<ReceiptItem> items, {
+    String? reference,
+  }) async {
+    final Object? json;
+    try {
+      json = await _api.post('/inventory/receipts', {
+        'reference': ?reference,
+        'items': _itemsJson(items),
+        'dryRun': false,
+      }, fallback: 'No se pudo cargar la entrada.');
+    } on ApiFailure catch (failure) {
+      if (failure.details['problems'] case final List<Object?> problems
+          when failure.status == 400) {
+        throw ReceiptRejected(
+          decodeResponse(() => receiptProblemsFromJson(problems)),
+        );
+      }
+      rethrow;
+    }
+    return decodeResponse(
+      () => ReceiptPreview.fromJson(json as Map<String, dynamic>),
+    );
+  }
+
+  static List<Map<String, Object>> _itemsJson(List<ReceiptItem> items) => [
+    for (final (:sku, :quantity) in items) {'sku': sku, 'quantity': quantity},
+  ];
 }
