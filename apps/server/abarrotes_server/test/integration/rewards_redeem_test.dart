@@ -188,6 +188,55 @@ void main() {
       expect(body['message'], 'Ya canjeaste este premio el máximo de veces');
     });
 
+    test('el límite por cliente no cuenta los vencidos', () async {
+      await enableRewards(session);
+      await givePoints(session, ledger, ana, 300);
+      final item = await insertRewardItem(session, perCustomerLimit: 1);
+      // Uno ya marcado como vencido y otro disponible que venció ayer (se
+      // marca recién al mirarlo): ninguno de los dos cuenta.
+      await insertVoucher(
+        session,
+        ana,
+        item,
+        code: 'VENCID01',
+        expiresAt: testNow.subtract(const Duration(days: 3)),
+        status: RewardVoucherStatus.expired,
+      );
+      await insertVoucher(
+        session,
+        ana,
+        item,
+        code: 'VENCID02',
+        expiresAt: testNow.subtract(const Duration(days: 1)),
+      );
+
+      final (_, catalog) = await client.get('/rewards/catalog', as: 'uid-ana');
+      expect(catalog.single['available'], isTrue);
+      expect((await redeem(item)).$1, 201);
+      // El vivo sí cuenta.
+      final (status, body) = await redeem(item);
+      expect(status, 409);
+      expect(body['message'], 'Ya canjeaste este premio el máximo de veces');
+    });
+
+    test('el límite por cliente cuenta los usados', () async {
+      await enableRewards(session);
+      await givePoints(session, ledger, ana, 300);
+      final item = await insertRewardItem(session, perCustomerLimit: 1);
+      await insertVoucher(
+        session,
+        ana,
+        item,
+        code: 'USADO001',
+        expiresAt: testNow.add(const Duration(days: 30)),
+        status: RewardVoucherStatus.used,
+      );
+
+      final (_, catalog) = await client.get('/rewards/catalog', as: 'uid-ana');
+      expect(catalog.single['available'], isFalse);
+      expect((await redeem(item)).$1, 409);
+    });
+
     test('solo VIP', () async {
       await enableRewards(session);
       await givePoints(session, ledger, ana, 300);

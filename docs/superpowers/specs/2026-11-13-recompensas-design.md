@@ -129,7 +129,7 @@ cliente.
 | `minPurchaseCents` | Los dos descuentos: la compra mínima opcional, medida después de las promociones |
 | `product`, `quantity` | `freeProduct`: qué producto y cuántos (de 1 a 20) |
 | `stock` | Cuántos vales quedan por dar; sin valor, sin límite |
-| `perCustomerLimit` | Cuántos vales de este premio puede tener un cliente en total, sin contar los anulados; sin valor, sin límite |
+| `perCustomerLimit` | Cuántos vales vivos de este premio puede tener un cliente: los disponibles y los usados, sin contar los anulados ni los vencidos; sin valor, sin límite |
 | `vipOnly` | Solo para clientes VIP activos |
 | `voucherValidityDays` | Días de vigencia del vale desde el canje (de 1 a 365) |
 
