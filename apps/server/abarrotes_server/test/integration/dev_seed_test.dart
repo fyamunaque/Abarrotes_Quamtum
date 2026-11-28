@@ -204,6 +204,59 @@ void main() {
       expect((kept.latitude, kept.longitude), (-12.1, -77.0));
     });
 
+    test(
+      'la tienda de ejemplo trae su tarifa, sin pisar una que ya está',
+      () async {
+        final session = sessionBuilder.build();
+        // Una tienda con su ubicación pero sin tarifa: suma solo la tarifa.
+        await StoreSettings.db.insertRow(
+          session,
+          StoreSettings(
+            name: "Neil's Food Services",
+            address: 'Av. Arequipa 1234, Lince',
+            latitude: -12.1,
+            longitude: -77.0,
+          ),
+        );
+
+        expect(await seedDevStoreLocation(session), isTrue);
+        final store = (await StoreSettings.db.findFirstRow(session))!;
+        expect((store.latitude, store.longitude), (-12.1, -77.0));
+        expect(
+          (
+            store.deliveryBaseCents,
+            store.deliveryPerKmCents,
+            store.deliveryRoadFactorPercent,
+            store.deliveryZoneMeters,
+            store.freeDeliveryFromCents,
+          ),
+          (300, 100, 130, 7000, 10000),
+        );
+
+        // Con una tarifa puesta (aunque sea solo la base), no la toca.
+        await StoreSettings.db.updateRow(
+          session,
+          store.copyWith(
+            deliveryBaseCents: 500,
+            deliveryPerKmCents: 0,
+            deliveryZoneMeters: null,
+            freeDeliveryFromCents: null,
+          ),
+        );
+        expect(await seedDevStoreLocation(session), isFalse);
+        final kept = (await StoreSettings.db.findFirstRow(session))!;
+        expect(
+          (
+            kept.deliveryBaseCents,
+            kept.deliveryPerKmCents,
+            kept.deliveryZoneMeters,
+            kept.freeDeliveryFromCents,
+          ),
+          (500, 0, null, null),
+        );
+      },
+    );
+
     test('el seed deja tres premios de ejemplo', () async {
       final session = sessionBuilder.build();
       await seedDevData(session, now: () => testNow);

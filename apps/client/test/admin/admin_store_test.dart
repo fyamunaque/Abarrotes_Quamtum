@@ -42,7 +42,11 @@ void main() {
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
   Future<void> save(WidgetTester tester) async {
+    // Sin el foco en un campo: el que se edita se vuelve a poner a la vista.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
     await tester.ensureVisible(find.text('Guardar cambios'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar cambios'));
     await tester.pumpAndSettle();
   }

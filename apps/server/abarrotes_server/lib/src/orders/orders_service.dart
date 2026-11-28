@@ -16,6 +16,8 @@ import 'order_number.dart';
 import 'order_status_notifier.dart';
 import 'pickup_code.dart';
 import 'delivery_addresses.dart';
+import 'delivery_estimate.dart';
+import 'delivery_rates.dart';
 import 'states/order_states.dart';
 import 'voucher_benefits.dart';
 import 'voucher_discount.dart';
@@ -52,13 +54,15 @@ typedef PlacedOrder = ({
 
 /// Cómo se cobraría un carrito: las líneas (con el regalo del vale, si lo
 /// hay), los productos para mostrarlas, los puntos que daría, los vales del
-/// cliente que sirven para ese carrito y el que se aplicó.
+/// cliente que sirven para ese carrito, el que se aplicó y el estimado del
+/// envío a su dirección.
 typedef OrderQuote = ({
   PricedCart cart,
   Map<UuidValue, Product> products,
   int pointsEstimate,
   List<VoucherOffer> vouchers,
   AppliedVoucher? voucher,
+  DeliveryEstimate delivery,
 });
 
 /// En qué va un pedido, para que el cliente filtre los suyos: en curso (ni
@@ -81,6 +85,7 @@ class OrdersService {
     this._events = const NoOrderEvents(),
     this._vouchers = const NoVoucherBenefits(),
     this._addresses = const NoDeliveryAddresses(),
+    this._rates = const NoDeliveryRates(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -103,6 +108,9 @@ class OrdersService {
   /// Las direcciones guardadas de los clientes: la que eligió, o su
   /// principal.
   final DeliveryAddresses _addresses;
+
+  /// La tarifa del delivery de la tienda: el estimado del envío.
+  final DeliveryRates _rates;
   final DateTime Function() _now;
 
   /// Cuántos códigos se prueban antes de rendirse: con mil millones
@@ -118,6 +126,11 @@ class OrdersService {
   /// manda [deliveryAddress] en texto. Sin ninguna, 400 "Agrega una dirección
   /// de entrega". Con recojo en tienda no lleva dirección y se le genera su
   /// código, único en la tabla.
+  ///
+  /// Con una dirección guardada, el envío queda por calcular (`toQuote`)
+  /// con el estimado de la tarifa ([estimateDelivery]) y la distancia, si se
+  /// saben; el total todavía no lo suma. Con recojo o con la dirección en
+  /// texto, sin envío (`notNeeded`).
   ///
   /// Cobra con las promociones vigentes que [shopper] puede usar
   /// (`PromotionPricing.price`: se acumulan, con regalos a S/ 0). Si el
@@ -356,6 +369,15 @@ class OrdersService {
       final rewardDiscount = applied?.discountCents ?? 0;
       final rewardGift = applied?.giftLine;
       final lines = [...cart.lines, ?rewardGift];
+      // El envío: solo a domicilio con una dirección guardada.
+      final delivery = address == null
+          ? null
+          : estimateDelivery(
+              await _rates.current(session, transaction: transaction),
+              latitude: address.latitude,
+              longitude: address.longitude,
+              productsCents: cart.totalCents - rewardDiscount,
+            );
 
       final order = await Order.db.insertRow(
         session,
@@ -375,6 +397,11 @@ class OrdersService {
           deliveryReference: address?.reference,
           deliveryLatitude: address?.latitude,
           deliveryLongitude: address?.longitude,
+          deliveryFeeStatus: delivery == null
+              ? DeliveryFeeStatus.notNeeded
+              : DeliveryFeeStatus.toQuote,
+          deliveryFeeEstimateCents: delivery?.estimateCents,
+          deliveryDistanceMeters: delivery?.distanceMeters,
           pickupCode: fulfillmentType == FulfillmentType.pickup
               ? await _freeCode(session, transaction, (o) => o.pickupCode)
               : null,
@@ -447,12 +474,17 @@ class OrdersService {
   /// Con cuenta, también sus vales que sirven para el carrito; con
   /// [voucherId], aplica ese (si no sirve, el porqué va en los avisos). Los
   /// puntos se estiman sobre lo que se pagaría, con el vale.
+  ///
+  /// Con cuenta, también el estimado del envío a la dirección [addressId]
+  /// (sin ella, a su principal). Sin cuenta, sin direcciones o con una que
+  /// ya no es suya, no se sabe.
   Future<OrderQuote> quote(
     Session session, {
     required Shopper shopper,
     UuidValue? customerId,
     required List<({UuidValue productId, int quantity})> lines,
     UuidValue? voucherId,
+    UuidValue? addressId,
   }) async {
     final quantities = <UuidValue, int>{};
     for (final line in lines) {
@@ -534,11 +566,18 @@ class OrdersService {
       lines: [...priced.lines, ?applied?.giftLine],
       notices: priceNotices,
     );
+    final productsCents = cart.totalCents - (applied?.discountCents ?? 0);
     return (
       cart: cart,
       products: products,
       vouchers: usable,
       voucher: applied,
+      delivery: await _quoteDelivery(
+        session,
+        customerId: customerId,
+        addressId: addressId,
+        productsCents: productsCents,
+      ),
       pointsEstimate: await _events.estimatePoints(
         session,
         customerId: customerId,
@@ -552,9 +591,37 @@ class OrdersService {
               isGift: line.isGift,
             ),
         ],
-        totalCents: cart.totalCents - (applied?.discountCents ?? 0),
+        totalCents: productsCents,
         placedAt: _now().toUtc(),
       ),
+    );
+  }
+
+  /// El estimado del envío de la cotización (ver [quote]).
+  Future<DeliveryEstimate> _quoteDelivery(
+    Session session, {
+    required UuidValue? customerId,
+    required UuidValue? addressId,
+    required int productsCents,
+  }) async {
+    if (customerId == null) return unknownDeliveryEstimate;
+    final DeliveryAddress? address;
+    try {
+      address = await _addresses.find(
+        session,
+        customerId: customerId,
+        addressId: addressId,
+      );
+    } on ApiException {
+      // Una dirección que ya no existe: la cotización no falla por eso.
+      return unknownDeliveryEstimate;
+    }
+    if (address == null) return unknownDeliveryEstimate;
+    return estimateDelivery(
+      await _rates.current(session),
+      latitude: address.latitude,
+      longitude: address.longitude,
+      productsCents: productsCents,
     );
   }
 
@@ -689,6 +756,9 @@ class OrdersService {
   /// valida contra el estado ya cambiado (así el stock nunca se devuelve dos
   /// veces).
   ///
+  /// Al cancelar, [cancelReason] (opcional) queda en el pedido y lo ve el
+  /// cliente.
+  ///
   /// Ya guardado el cambio, avisa al cliente (ver [OrderStatusNotifier]): sin
   /// esperar, y si el aviso falla, el cambio de estado queda igual.
   Future<Order> changeStatus(
@@ -698,15 +768,29 @@ class OrdersService {
     required User by,
     String? code,
     String? withoutCodeReason,
+    String? cancelReason,
   }) async {
-    final changed = await _changeStatus(
-      session,
-      id,
-      next,
-      by: by,
-      code: code,
-      withoutCodeReason: withoutCodeReason,
-    );
+    final changed = await session.db.transaction((transaction) async {
+      final order = await lockOrder(session, id, transaction);
+      return changeStatusIn(
+        session,
+        transaction,
+        order,
+        next,
+        by: by,
+        code: code,
+        withoutCodeReason: withoutCodeReason,
+        cancelReason: cancelReason,
+      );
+    });
+    announceStatus(session, changed);
+    return changed;
+  }
+
+  /// Avisa que [changed] cambió de estado (el push al cliente y, si se
+  /// entregó, sus puntos). Sin esperar: si un aviso falla, queda en el log y
+  /// el cambio sigue guardado. Para después de la transacción.
+  void announceStatus(Session session, Order changed) {
     try {
       _notifier.statusChanged(changed);
     } on Object catch (error) {
@@ -725,119 +809,181 @@ class OrdersService {
         );
       }
     }
-    return changed;
   }
 
-  Future<Order> _changeStatus(
+  /// El pedido [id] con su fila bloqueada (FOR UPDATE) en [transaction]; 404
+  /// si no existe.
+  Future<Order> lockOrder(
     Session session,
     UuidValue id,
-    OrderStatus next, {
-    required User by,
-    String? code,
-    String? withoutCodeReason,
-  }) {
-    return session.db.transaction((transaction) async {
-      final order = await Order.db.findById(
+    Transaction transaction,
+  ) async =>
+      await Order.db.findById(
         session,
         id,
         transaction: transaction,
         lockMode: LockMode.forUpdate,
+      ) ??
+      (throw const ApiException(404, 'Pedido no encontrado'));
+
+  /// El pedido [id] como lo leen las rutas: con el cliente, las líneas y el
+  /// historial del envío.
+  Future<Order> reload(
+    Session session,
+    UuidValue id, {
+    Transaction? transaction,
+  }) async => (await Order.db.findById(
+    session,
+    id,
+    include: _include,
+    transaction: transaction,
+  ))!;
+
+  /// El cambio de estado de [changeStatus] sobre [order], ya bloqueada en
+  /// [transaction] (p. ej. el envío cancela el pedido que el cliente
+  /// rechazó). No avisa: eso es [announceStatus], después de la transacción.
+  Future<Order> changeStatusIn(
+    Session session,
+    Transaction transaction,
+    Order order,
+    OrderStatus next, {
+    required User by,
+    String? code,
+    String? withoutCodeReason,
+    String? cancelReason,
+  }) async {
+    final id = order.id!;
+    final current = orderStateOfOrder(order);
+    if (!current.canTransitionTo(next)) {
+      throw ApiException.badRequest(current.rejectionReason(next));
+    }
+    final withoutCode = withoutCodeReason != null;
+    if (withoutCode &&
+        (order.fulfillmentType != FulfillmentType.delivery ||
+            next != OrderStatus.delivered)) {
+      throw const ApiException.badRequest(
+        'Sin código solo se entrega un pedido a domicilio',
       );
-      if (order == null) {
-        throw const ApiException(404, 'Pedido no encontrado');
-      }
+    }
+    if (current.exitProblem(
+          order,
+          next,
+          code: code,
+          withoutCode: withoutCode,
+        )
+        case final problem?) {
+      throw ApiException.badRequest(problem);
+    }
 
-      final current = orderStateOfOrder(order);
-      if (!current.canTransitionTo(next)) {
-        throw ApiException.badRequest(current.rejectionReason(next));
-      }
-      final withoutCode = withoutCodeReason != null;
-      if (withoutCode &&
-          (order.fulfillmentType != FulfillmentType.delivery ||
-              next != OrderStatus.delivered)) {
-        throw const ApiException.badRequest(
-          'Sin código solo se entrega un pedido a domicilio',
+    final now = _now().toUtc();
+    final entered =
+        orderStateOf(
+          next,
+          current.flow,
+        ).onEnter(
+          order.copyWith(
+            status: next,
+            updatedAt: now,
+            deliveredWithoutCodeReason: withoutCode
+                ? withoutCodeReason
+                : order.deliveredWithoutCodeReason,
+            cancelReason: next == OrderStatus.cancelled
+                ? cancelReason
+                : order.cancelReason,
+          ),
+          now,
         );
-      }
-      if (current.exitProblem(
-            order,
-            next,
-            code: code,
-            withoutCode: withoutCode,
-          )
-          case final problem?) {
-        throw ApiException.badRequest(problem);
-      }
-
-      final now = _now().toUtc();
-      final entered =
-          orderStateOf(
-            next,
-            current.flow,
-          ).onEnter(
-            order.copyWith(
-              status: next,
-              updatedAt: now,
-              deliveredWithoutCodeReason: withoutCode
-                  ? withoutCodeReason
-                  : order.deliveredWithoutCodeReason,
-            ),
-            now,
-          );
-      await Order.db.updateRow(
+    await Order.db.updateRow(
+      session,
+      entered,
+      columns: (order) => [
+        order.status,
+        order.updatedAt,
+        order.readyForPickupAt,
+        order.deliveredWithoutCodeReason,
+        order.cancelReason,
+      ],
+      transaction: transaction,
+    );
+    if (withoutCode) {
+      final customer = await User.db.findById(
+        session,
+        order.customerId,
+        transaction: transaction,
+      );
+      await _audit.record(
+        session,
+        action: AuditAction.orderDeliveredWithoutCode,
+        actorUserId: by.id,
+        targetEmail: customer?.email,
+        details: {'order': order.number, 'reason': withoutCodeReason},
+        transaction: transaction,
+      );
+    }
+    if (next == OrderStatus.delivered) {
+      // Los puntos, en la misma transacción: si algo falla, el pedido no
+      // queda entregado sin ellos.
+      final points = await _events.delivered(
         session,
         entered,
-        columns: (order) => [
-          order.status,
-          order.updatedAt,
-          order.readyForPickupAt,
-          order.deliveredWithoutCodeReason,
-        ],
+        await _pointsLines(session, order.id!, transaction),
+        transaction,
+      );
+      await Order.db.updateRow(
+        session,
+        entered.copyWith(pointsEarned: points),
+        columns: (order) => [order.pointsEarned],
         transaction: transaction,
       );
-      if (withoutCode) {
-        final customer = await User.db.findById(
-          session,
-          order.customerId,
-          transaction: transaction,
-        );
-        await _audit.record(
-          session,
-          action: AuditAction.orderDeliveredWithoutCode,
-          actorUserId: by.id,
-          targetEmail: customer?.email,
-          details: {'order': order.number, 'reason': withoutCodeReason},
-          transaction: transaction,
-        );
-      }
-      if (next == OrderStatus.delivered) {
-        // Los puntos, en la misma transacción: si algo falla, el pedido no
-        // queda entregado sin ellos.
-        final points = await _events.delivered(
-          session,
-          entered,
-          await _pointsLines(session, order.id!, transaction),
-          transaction,
-        );
-        await Order.db.updateRow(
-          session,
-          entered.copyWith(pointsEarned: points),
-          columns: (order) => [order.pointsEarned],
-          transaction: transaction,
-        );
-      }
-      if (next == OrderStatus.cancelled) {
-        await _returnStock(session, order, by, transaction);
-        await _events.cancelled(session, entered, transaction);
-      }
+    }
+    if (next == OrderStatus.cancelled) {
+      await _returnStock(session, order, by, transaction);
+      await _events.cancelled(session, entered, transaction);
+    }
 
-      return (await Order.db.findById(
+    return reload(session, id, transaction: transaction);
+  }
+
+  /// Pasa a recojo en tienda el pedido a domicilio [order] (ya bloqueada en
+  /// [transaction]), cuando el cliente no acepta el envío: con un código de
+  /// recojo libre, sin el código de entrega, sin la copia de la dirección y
+  /// sin envío. Sigue por confirmar; el total, el vale y los códigos quedan
+  /// como estaban.
+  Future<Order> switchToPickupIn(
+    Session session,
+    Transaction transaction,
+    Order order,
+  ) async {
+    try {
+      // Si otro pedido toma el mismo código a la vez, el índice único lo
+      // impide: todo vuelve atrás y responde 409, como al pedir con recojo.
+      final code = await _freeCode(session, transaction, (o) => o.pickupCode);
+      await Order.db.updateRow(
         session,
-        id,
-        include: _include,
+        order.copyWith(
+          fulfillmentType: FulfillmentType.pickup,
+          pickupCode: code,
+          deliveryCode: null,
+          deliveryAddress: null,
+          deliveryAddressLabel: null,
+          deliveryDetails: null,
+          deliveryReference: null,
+          deliveryLatitude: null,
+          deliveryLongitude: null,
+          deliveryFeeStatus: DeliveryFeeStatus.notNeeded,
+          deliveryFeeCents: 0,
+          deliveryFeeEstimateCents: null,
+          deliveryDistanceMeters: null,
+          updatedAt: _now().toUtc(),
+        ),
         transaction: transaction,
-      ))!;
-    });
+      );
+    } on DatabaseUniqueViolationException {
+      throw const ApiException.conflict(
+        'No se pudo reservar el código de recojo: vuelve a intentarlo',
+      );
+    }
+    return reload(session, order.id!, transaction: transaction);
   }
 
   /// Las líneas de [orderId] como las piden las recompensas, con la
@@ -899,6 +1045,12 @@ class OrdersService {
       orderBy: (item) => item.id,
       include: OrderItem.include(product: Product.include()),
     ),
+    deliveryFeeOffers: _offersInclude,
+  );
+
+  /// Las propuestas del envío, en orden.
+  static final _offersInclude = DeliveryFeeOffer.includeList(
+    orderByList: (offer) => [offer.createdAt.asc(), offer.id.asc()],
   );
 
   /// Para el dashboard: además, quién hizo el pedido.
@@ -908,5 +1060,6 @@ class OrdersService {
       orderBy: (item) => item.id,
       include: OrderItem.include(product: Product.include()),
     ),
+    deliveryFeeOffers: _offersInclude,
   );
 }

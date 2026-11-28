@@ -8,6 +8,7 @@ import '../orders/quote.dart';
 import '../session/session.dart';
 import '../session/session_provider.dart';
 import 'cart.dart';
+import 'cart_address_provider.dart';
 import 'cart_provider.dart';
 import 'cart_voucher_provider.dart';
 
@@ -38,6 +39,9 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     );
     // El vale elegido, solo con cuenta.
     final voucherId = signedIn == null ? null : ref.watch(cartVoucherProvider);
+    // La dirección que muestra el carrito, para el estimado del envío (sin
+    // ella, o mientras cargan, el servidor usa la principal).
+    final addressId = ref.watch(cartDeliveryAddressIdProvider);
     if (cart.isEmpty) return null;
 
     // Si el carrito cambia antes, esta vuelta se descarta y el timer se
@@ -61,8 +65,17 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     ];
     final quote = await ref
         .read(orderRepositoryProvider)
-        .quote(requested, idToken: token, voucherId: voucherId);
-    return quote.forRequest(requested, owner: signedIn?.$1);
+        .quote(
+          requested,
+          idToken: token,
+          voucherId: voucherId,
+          addressId: addressId,
+        );
+    return quote.forRequest(
+      requested,
+      owner: signedIn?.$1,
+      addressId: addressId,
+    );
   }
 }
 

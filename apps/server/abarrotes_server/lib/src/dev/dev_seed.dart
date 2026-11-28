@@ -284,9 +284,12 @@ Future<int> seedDevAddresses(Session session) =>
       return 2;
     });
 
-/// La ubicación de ejemplo de la tienda (-12.0870, -77.0390), si todavía no
-/// tiene una: sobre los datos guardados o, sin ellos, sobre los de por
-/// defecto. Nunca pisa una ubicación que ya está. Devuelve si la guardó.
+/// La ubicación de ejemplo de la tienda (-12.0870, -77.0390) y su tarifa
+/// de delivery (S/ 3.00 más S/ 1.00 por km, el ajuste por calles en 130 %,
+/// una zona de 7 km y gratis desde S/ 100), lo que todavía no tenga: sobre
+/// los datos guardados o, sin ellos, sobre los de por defecto. Nunca pisa
+/// una ubicación ni una tarifa (base o por km) que ya está. Devuelve si
+/// guardó algo.
 Future<bool> seedDevStoreLocation(Session session) =>
     session.db.transaction((transaction) async {
       final current = await StoreSettings.db.findFirstRow(
@@ -294,11 +297,23 @@ Future<bool> seedDevStoreLocation(Session session) =>
         lockMode: LockMode.forUpdate,
         transaction: transaction,
       );
-      if (current?.latitude != null) return false;
-      final located = (current ?? StoreSettingsService.defaults).copyWith(
-        latitude: -12.087,
-        longitude: -77.039,
-      );
+      var located = current ?? StoreSettingsService.defaults;
+      final needsLocation = located.latitude == null;
+      final needsRates =
+          located.deliveryBaseCents == 0 && located.deliveryPerKmCents == 0;
+      if (!needsLocation && !needsRates) return false;
+      if (needsLocation) {
+        located = located.copyWith(latitude: -12.087, longitude: -77.039);
+      }
+      if (needsRates) {
+        located = located.copyWith(
+          deliveryBaseCents: 300,
+          deliveryPerKmCents: 100,
+          deliveryRoadFactorPercent: 130,
+          deliveryZoneMeters: 7000,
+          freeDeliveryFromCents: 10000,
+        );
+      }
       if (current == null) {
         await StoreSettings.db.insertRow(
           session,

@@ -46,6 +46,16 @@ void main() {
       'pickupInstructions': 'Muestra tu código en caja.',
     };
 
+    /// Sin tarifa: base y por km en 0, el ajuste por calles en 130, sin
+    /// zona y sin envío gratis.
+    const noRates = {
+      'deliveryBase': '0',
+      'deliveryPerKm': '0',
+      'deliveryRoadFactorPercent': 130,
+      'deliveryZoneKm': null,
+      'freeDeliveryFrom': null,
+    };
+
     test('sin cargar todavía, el GET público da los de por defecto', () async {
       final (status, body) = await client.get('/store');
 
@@ -59,6 +69,7 @@ void main() {
         'pickupInstructions': null,
         'latitude': null,
         'longitude': null,
+        ...noRates,
         'updatedAt': null,
       });
       expect(await StoreSettings.db.count(session), 0);
@@ -77,6 +88,7 @@ void main() {
           ...store,
           'latitude': null,
           'longitude': null,
+          ...noRates,
           'updatedAt': isA<String>(),
         });
 
@@ -122,6 +134,93 @@ void main() {
         'longitude': null,
       }, as: 'uid-admin');
       expect((cleared['latitude'], cleared['longitude']), (null, null));
+    });
+
+    test('las tarifas del delivery se guardan y se leen', () async {
+      final (status, body) = await client.patch('/store', {
+        ...store,
+        'deliveryBase': 3.5,
+        'deliveryPerKm': 1.2,
+        'deliveryRoadFactorPercent': 140,
+        'deliveryZoneKm': 6.5,
+        'freeDeliveryFrom': 150,
+      }, as: 'uid-encargada');
+      expect(status, 200);
+      expect(body, {
+        ...store,
+        'latitude': null,
+        'longitude': null,
+        'deliveryBase': '3.5',
+        'deliveryPerKm': '1.2',
+        'deliveryRoadFactorPercent': 140,
+        'deliveryZoneKm': 6.5,
+        'freeDeliveryFrom': '150',
+        'updatedAt': isA<String>(),
+      });
+      final row = (await StoreSettings.db.find(session)).single;
+      expect(
+        (
+          row.deliveryBaseCents,
+          row.deliveryPerKmCents,
+          row.deliveryZoneMeters,
+          row.freeDeliveryFromCents,
+        ),
+        (350, 120, 6500, 15000),
+      );
+
+      // Editar otra cosa no las toca; null quita la zona y el envío gratis.
+      final (_, other) = await client.patch('/store', {
+        'phone': '912345678',
+      }, as: 'uid-admin');
+      expect(other['deliveryPerKm'], '1.2');
+      final (_, cleared) = await client.patch('/store', {
+        'deliveryZoneKm': null,
+        'freeDeliveryFrom': null,
+      }, as: 'uid-admin');
+      expect(
+        (cleared['deliveryZoneKm'], cleared['freeDeliveryFrom']),
+        (
+          null,
+          null,
+        ),
+      );
+      expect(cleared['deliveryBase'], '3.5');
+      final (_, public) = await client.get('/store');
+      expect(public['deliveryRoadFactorPercent'], 140);
+    });
+
+    test('las tarifas van en su rango', () async {
+      await client.patch('/store', store, as: 'uid-admin');
+
+      final (status, error) = await client.patch('/store', {
+        'deliveryBase': 100.5,
+        'deliveryPerKm': 51,
+        'deliveryRoadFactorPercent': 99,
+        'deliveryZoneKm': 0.4,
+        'freeDeliveryFrom': -1,
+      }, as: 'uid-admin');
+      expect(status, 400);
+      expect(error['message'], [
+        'deliveryBase debe estar entre 0 y 100',
+        'deliveryPerKm debe estar entre 0 y 50',
+        'deliveryRoadFactorPercent debe estar entre 100 y 300',
+        'deliveryZoneKm debe estar entre 0.5 y 50',
+        'freeDeliveryFrom debe estar entre 0 y 99999999.99',
+      ]);
+
+      final (tooFar, farError) = await client.patch('/store', {
+        'deliveryRoadFactorPercent': 301,
+        'deliveryZoneKm': 50.5,
+        'deliveryBase': null,
+      }, as: 'uid-admin');
+      expect(tooFar, 400);
+      expect(farError['message'], [
+        'deliveryBase no puede ser null',
+        'deliveryRoadFactorPercent debe estar entre 100 y 300',
+        'deliveryZoneKm debe estar entre 0.5 y 50',
+      ]);
+      final row = (await StoreSettings.db.find(session)).single;
+      expect(row.deliveryRoadFactorPercent, 130);
     });
 
     test('nombre y dirección no quedan vacíos; el resto se valida', () async {

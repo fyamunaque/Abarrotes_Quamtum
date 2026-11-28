@@ -1,0 +1,18 @@
+### Una propuesta del costo de envío de un pedido: de la tienda o del
+### cliente. Las del pedido, por fecha, son su historial.
+class: DeliveryFeeOffer
+table: delivery_fee_offers
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  order: Order?, relation(name=order_delivery_fee_offers, onDelete=Cascade, onUpdate=Cascade)
+  ### Del cliente (negociar) o de la tienda (proponer).
+  fromCustomer: bool
+  amountCents: int
+  ### Lo que escribió quien propuso ("Es cerca, a 5 cuadras").
+  comment: String?
+  ### Quién de la tienda la hizo (null si es del cliente).
+  staffUserId: UuidValue?
+  createdAt: DateTime, default=now
+indexes:
+  delivery_fee_offers_order_created_idx:
+    fields: orderId, createdAt

@@ -1,0 +1,16 @@
+### Dónde está el costo de envío de un pedido (el envío acordado). El pedido
+### sigue por confirmar mientras no esté aceptado.
+enum: DeliveryFeeStatus
+serialized: byName
+values:
+  ### Recojo en tienda, los pedidos de antes y los de una app que manda la
+  ### dirección en texto.
+  - notNeeded
+  ### A domicilio, recién hecho: la tienda tiene que poner el envío.
+  - toQuote
+  ### La tienda propuso un costo y espera al cliente.
+  - waitingCustomer
+  ### El cliente propuso otro monto y espera a la tienda.
+  - customerCountered
+  ### Uno aceptó la propuesta del otro.
+  - accepted

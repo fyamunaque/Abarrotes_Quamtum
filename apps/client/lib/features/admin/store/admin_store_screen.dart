@@ -7,6 +7,7 @@ import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
 import '../shared/panel_note.dart';
+import 'delivery_rates_section.dart';
 import 'store_location_section.dart';
 
 /// Los datos de la tienda que ven los clientes al elegir recoger en tienda y
@@ -86,6 +87,7 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
       _ => '',
     },
   );
+  late final _rates = DeliveryRatesControllers.of(widget.store);
   bool _busy = false;
   String? _error;
 
@@ -102,6 +104,7 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
     ]) {
       controller.dispose();
     }
+    _rates.dispose();
     super.dispose();
   }
 
@@ -130,6 +133,7 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
     });
     // Ya validadas: vacías, sin ubicación.
     final location = parseCoordinates(_coordinates.text);
+    final rates = _rates.read();
     try {
       final saved = await ref
           .read(storeRepositoryProvider)
@@ -143,6 +147,11 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
               pickupInstructions: _optional(_instructions),
               latitude: location?.latitude,
               longitude: location?.longitude,
+              deliveryBaseCents: rates.baseCents,
+              deliveryPerKmCents: rates.perKmCents,
+              deliveryRoadFactorPercent: rates.roadFactorPercent,
+              deliveryZoneKm: rates.zoneKm,
+              freeDeliveryFromCents: rates.freeFromCents,
             ),
           );
       // La tienda y el carrito ven los datos nuevos.
@@ -262,6 +271,8 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
                     controller: _coordinates,
                     enabled: !_busy,
                   ),
+                  const Divider(height: 40),
+                  DeliveryRatesSection(controllers: _rates, enabled: !_busy),
                   const SizedBox(height: 24),
                   if (_error case final error?) ...[
                     FormError(error),

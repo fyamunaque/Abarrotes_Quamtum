@@ -27,6 +27,19 @@ fields:
   deliveryReference: String?
   deliveryLatitude: double?
   deliveryLongitude: double?
+  ### El envío acordado (solo a domicilio, con una dirección guardada): en
+  ### qué está y el costo vigente (la última propuesta de la tienda; al
+  ### aceptarse, el aceptado, que se suma a totalCents; antes, no).
+  deliveryFeeStatus: DeliveryFeeStatus, default=notNeeded
+  deliveryFeeCents: int, default=0
+  ### El estimado con la tarifa por km al hacer el pedido (lo que vio el
+  ### cliente y la sugerencia del trabajador); null si no hubo.
+  deliveryFeeEstimateCents: int?
+  ### La distancia de la tienda a la dirección (en línea recta, por el
+  ### ajuste por calles), si se conocen las dos ubicaciones.
+  deliveryDistanceMeters: int?
+  ### Por qué se canceló, si quien lo canceló lo dijo.
+  cancelReason: String?
   ### Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   ### Lo genera el servidor; único en toda la tabla.
   pickupCode: String?
@@ -51,6 +64,7 @@ fields:
   updatedAt: DateTime, default=now
   customer: User?, relation(name=user_orders, onDelete=Restrict, onUpdate=Cascade)
   items: List<OrderItem>?, relation(name=order_items)
+  deliveryFeeOffers: List<DeliveryFeeOffer>?, relation(name=order_delivery_fee_offers)
 indexes:
   orders_pickup_code_idx:
     fields: pickupCode

@@ -15,6 +15,8 @@ import 'package:serverpod_client/serverpod_client.dart' as _isc;
 import 'categories/category.dart' as _iwxpkdmg;
 import 'inventory/inventory_movement.dart' as _i976ojya;
 import 'inventory/movement_type.dart' as _i0rwgybl;
+import 'orders/delivery_fee_offer.dart' as _iay0gflk;
+import 'orders/delivery_fee_status.dart' as _iu0x7zb0;
 import 'orders/fulfillment_type.dart' as _iwaszz1h;
 import 'orders/order.dart' as _ia2sbmwd;
 import 'orders/order_item.dart' as _is46w9g4;
@@ -56,6 +58,8 @@ import 'vip/vip_customer.dart' as _i4hmll1q;
 export 'categories/category.dart';
 export 'inventory/inventory_movement.dart';
 export 'inventory/movement_type.dart';
+export 'orders/delivery_fee_offer.dart';
+export 'orders/delivery_fee_status.dart';
 export 'orders/fulfillment_type.dart';
 export 'orders/order.dart';
 export 'orders/order_item.dart';
@@ -138,6 +142,12 @@ class Protocol extends _isc.SerializationManager {
     }
     if (t == _i0rwgybl.MovementType) {
       return _i0rwgybl.MovementType.fromJson(data) as T;
+    }
+    if (t == _iay0gflk.DeliveryFeeOffer) {
+      return _iay0gflk.DeliveryFeeOffer.fromJson(data) as T;
+    }
+    if (t == _iu0x7zb0.DeliveryFeeStatus) {
+      return _iu0x7zb0.DeliveryFeeStatus.fromJson(data) as T;
     }
     if (t == _iwaszz1h.FulfillmentType) {
       return _iwaszz1h.FulfillmentType.fromJson(data) as T;
@@ -262,6 +272,14 @@ class Protocol extends _isc.SerializationManager {
     }
     if (t == _isc.getType<_i0rwgybl.MovementType?>()) {
       return (data != null ? _i0rwgybl.MovementType.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_iay0gflk.DeliveryFeeOffer?>()) {
+      return (data != null ? _iay0gflk.DeliveryFeeOffer.fromJson(data) : null)
+          as T;
+    }
+    if (t == _isc.getType<_iu0x7zb0.DeliveryFeeStatus?>()) {
+      return (data != null ? _iu0x7zb0.DeliveryFeeStatus.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_iwaszz1h.FulfillmentType?>()) {
       return (data != null ? _iwaszz1h.FulfillmentType.fromJson(data) : null)
@@ -433,6 +451,20 @@ class Protocol extends _isc.SerializationManager {
               : null)
           as T;
     }
+    if (t == List<_iay0gflk.DeliveryFeeOffer>) {
+      return (data as List)
+              .map((e) => deserialize<_iay0gflk.DeliveryFeeOffer>(e))
+              .toList()
+          as T;
+    }
+    if (t == _isc.getType<List<_iay0gflk.DeliveryFeeOffer>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_iay0gflk.DeliveryFeeOffer>(e))
+                    .toList()
+              : null)
+          as T;
+    }
     if (t == List<_isxjjxbc.AppliedPromotion>) {
       return (data as List)
               .map((e) => deserialize<_isxjjxbc.AppliedPromotion>(e))
@@ -599,6 +631,8 @@ class Protocol extends _isc.SerializationManager {
       _iwxpkdmg.Category => 'Category',
       _i976ojya.InventoryMovement => 'InventoryMovement',
       _i0rwgybl.MovementType => 'MovementType',
+      _iay0gflk.DeliveryFeeOffer => 'DeliveryFeeOffer',
+      _iu0x7zb0.DeliveryFeeStatus => 'DeliveryFeeStatus',
       _iwaszz1h.FulfillmentType => 'FulfillmentType',
       _ia2sbmwd.Order => 'Order',
       _is46w9g4.OrderItem => 'OrderItem',
@@ -657,6 +691,10 @@ class Protocol extends _isc.SerializationManager {
         return 'InventoryMovement';
       case _i0rwgybl.MovementType():
         return 'MovementType';
+      case _iay0gflk.DeliveryFeeOffer():
+        return 'DeliveryFeeOffer';
+      case _iu0x7zb0.DeliveryFeeStatus():
+        return 'DeliveryFeeStatus';
       case _iwaszz1h.FulfillmentType():
         return 'FulfillmentType';
       case _ia2sbmwd.Order():
@@ -751,6 +789,12 @@ class Protocol extends _isc.SerializationManager {
     }
     if (dataClassName == 'MovementType') {
       return deserialize<_i0rwgybl.MovementType>(data['data']);
+    }
+    if (dataClassName == 'DeliveryFeeOffer') {
+      return deserialize<_iay0gflk.DeliveryFeeOffer>(data['data']);
+    }
+    if (dataClassName == 'DeliveryFeeStatus') {
+      return deserialize<_iu0x7zb0.DeliveryFeeStatus>(data['data']);
     }
     if (dataClassName == 'FulfillmentType') {
       return deserialize<_iwaszz1h.FulfillmentType>(data['data']);

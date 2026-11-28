@@ -36,6 +36,11 @@ void main() {
       'pickupInstructions': 'Muestra tu código en caja.',
       'latitude': -12.087,
       'longitude': -77,
+      'deliveryBase': '3',
+      'deliveryPerKm': '1.2',
+      'deliveryRoadFactorPercent': 140,
+      'deliveryZoneKm': 6.5,
+      'freeDeliveryFrom': '150',
       'updatedAt': '2026-10-15T15:00:00.000Z',
     }).settings();
 
@@ -46,6 +51,10 @@ void main() {
     expect(store.openingHours, 'Lun a sáb de 8 a 20 h');
     expect(store.pickupInstructions, 'Muestra tu código en caja.');
     expect((store.latitude, store.longitude), (-12.087, -77.0));
+    expect((store.deliveryBaseCents, store.deliveryPerKmCents), (300, 120));
+    expect(store.deliveryRoadFactorPercent, 140);
+    expect(store.deliveryZoneKm, 6.5);
+    expect(store.freeDeliveryFromCents, 15000);
   });
 
   test(
@@ -81,6 +90,12 @@ void main() {
         // Sin ubicación, se borra.
         'latitude': null,
         'longitude': null,
+        // Sin tarifa: base y por km en 0, sin zona ni envío gratis.
+        'deliveryBase': 0,
+        'deliveryPerKm': 0,
+        'deliveryRoadFactorPercent': 130,
+        'deliveryZoneKm': null,
+        'freeDeliveryFrom': null,
       });
       expect(saved.phone, '987654321');
     },
@@ -103,6 +118,43 @@ void main() {
 
     final body = jsonDecode(sent.single.body) as Map<String, Object?>;
     expect((body['latitude'], body['longitude']), (-12.087, -77.039));
+  });
+
+  test('guardar la tarifa del delivery, en soles', () async {
+    await repository({'name': "Neil's", 'address': 'Av. Arequipa 1234'}).update(
+      const StoreSettings(
+        name: "Neil's",
+        address: 'Av. Arequipa 1234',
+        deliveryBaseCents: 350,
+        deliveryPerKmCents: 120,
+        deliveryRoadFactorPercent: 140,
+        deliveryZoneKm: 6.5,
+        freeDeliveryFromCents: 15000,
+      ),
+    );
+
+    final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+    expect(
+      [
+        body['deliveryBase'],
+        body['deliveryPerKm'],
+        body['deliveryRoadFactorPercent'],
+        body['deliveryZoneKm'],
+        body['freeDeliveryFrom'],
+      ],
+      [3.5, 1.2, 140, 6.5, 150],
+    );
+  });
+
+  test('un servidor anterior, sin tarifa', () async {
+    final store = await repository({
+      'name': "Neil's",
+      'address': 'Av. Arequipa 1234',
+    }).settings();
+
+    expect((store.deliveryBaseCents, store.deliveryPerKmCents), (0, 0));
+    expect(store.deliveryRoadFactorPercent, 130);
+    expect((store.deliveryZoneKm, store.freeDeliveryFromCents), (null, null));
   });
 
   test('una respuesta sin esa forma es un ApiFailure', () async {

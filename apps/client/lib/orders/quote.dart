@@ -18,6 +18,8 @@ class Quote {
     this.pointsEstimate = 0,
     this.vouchers = const [],
     this.voucher,
+    this.delivery,
+    this.addressId,
   });
 
   /// Lanza [FormatException] si [json] no tiene esa forma.
@@ -57,6 +59,14 @@ class Quote {
             (id: id, name: name, discountCents: parseCents(discount)),
           _ => null,
         },
+        delivery: switch (map['delivery']) {
+          final Map<Object?, Object?> delivery => (
+            estimateCents: _cents(delivery['estimate']),
+            distanceKm: (delivery['distanceKm'] as num?)?.toDouble(),
+            outsideZone: delivery['outsideZone'] == true,
+          ),
+          _ => null,
+        },
       ),
     _ => throw FormatException('No es una cotización', json),
   };
@@ -89,16 +99,26 @@ class Quote {
   /// producto, que va en las líneas con [OrderLine.fromReward]).
   final AppliedVoucher? voucher;
 
+  /// El envío a la dirección cotizada: el estimado (null si no se sabe:
+  /// sin la ubicación de la tienda o de la dirección, o sin tarifa), a
+  /// cuántos km y si queda fuera de la zona habitual.
+  final QuoteDelivery? delivery;
+
+  /// A qué dirección guardada se cotizó el envío (null: la principal del
+  /// servidor). Si el carrito ya va a otra, [delivery] no es el suyo.
+  final String? addressId;
+
   /// Lo que descuenta el vale (va incluido en [discountCents]).
   int get voucherDiscountCents => voucher?.discountCents ?? 0;
 
   /// Lo que ahorran solo las promociones.
   int get promotionDiscountCents => discountCents - voucherDiscountCents;
 
-  /// La misma, con lo que se pidió y para quién.
+  /// La misma, con lo que se pidió, para quién y a qué dirección.
   Quote forRequest(
     List<({String productId, int quantity})> lines, {
     String? owner,
+    String? addressId,
   }) => Quote(
     lines: this.lines,
     subtotalCents: subtotalCents,
@@ -110,6 +130,8 @@ class Quote {
     pointsEstimate: pointsEstimate,
     vouchers: vouchers,
     voucher: voucher,
+    delivery: delivery,
+    addressId: addressId,
   );
 
   /// La línea de [productId] que se compra (no un regalo), si está.
@@ -126,6 +148,13 @@ class Quote {
 
 /// El vale aplicado a una cotización.
 typedef AppliedVoucher = ({String id, String name, int discountCents});
+
+/// El envío de una cotización (`delivery` de `POST /orders/quote`).
+typedef QuoteDelivery = ({
+  int? estimateCents,
+  double? distanceKm,
+  bool outsideZone,
+});
 
 /// Un vale de recompensas que sirve para el carrito (en la cotización):
 /// lo que descuenta o el producto que regala, y cuándo vence.

@@ -31,6 +31,13 @@ class Order {
     this.allowedNextStatuses = const [],
     this.priceChanges = const [],
     this.notices = const [],
+    this.deliveryFeeStatus = DeliveryFeeStatus.notNeeded,
+    this.deliveryFeeCents = 0,
+    this.deliveryFeeEstimateCents,
+    this.deliveryFeeOffers = const [],
+    this.counterOffersLeft = 0,
+    this.cancelReason,
+    this.deliveryDistanceKm,
   });
 
   /// Lanza [FormatException] si [json] no tiene la forma de un pedido.
@@ -111,6 +118,32 @@ class Order {
           ],
           _ => const [],
         },
+        // El envío acordado (sin los campos, un servidor anterior: sin
+        // envío).
+        deliveryFeeStatus: switch (json['deliveryFeeStatus']) {
+          final String name =>
+            DeliveryFeeStatus.values.asNameMap()[name] ??
+                DeliveryFeeStatus.notNeeded,
+          _ => DeliveryFeeStatus.notNeeded,
+        },
+        deliveryFeeCents: switch (json['deliveryFee']) {
+          final String fee => parseCents(fee),
+          _ => 0,
+        },
+        deliveryFeeEstimateCents: switch (json['deliveryFeeEstimate']) {
+          final String estimate => parseCents(estimate),
+          _ => null,
+        },
+        deliveryFeeOffers: switch (json['deliveryFeeOffers']) {
+          final List<Object?> offers => [
+            for (final offer in offers) DeliveryFeeOffer.fromJson(offer),
+          ],
+          _ => const [],
+        },
+        counterOffersLeft: json['counterOffersLeft'] as int? ?? 0,
+        cancelReason: json['cancelReason'] as String?,
+        // Solo en el panel.
+        deliveryDistanceKm: (json['deliveryDistanceKm'] as num?)?.toDouble(),
         // También solo al crearlo: p. ej. un regalo que se agotó al pedir.
         notices: switch (json['notices']) {
           final List<Object?> notices => [
@@ -216,6 +249,97 @@ class Order {
   /// Los avisos del cobro (p. ej. "Solo quedaba 1 de Sal 1 kg para
   /// regalo"). Solo vienen al crear el pedido.
   final List<String> notices;
+
+  /// En qué está el envío que acuerdan la tienda y el cliente (solo a
+  /// domicilio con una dirección guardada).
+  final DeliveryFeeStatus deliveryFeeStatus;
+
+  /// El costo del envío vigente: la última propuesta de la tienda; ya
+  /// aceptado, el acordado (y entonces va sumado a [totalCents]).
+  final int deliveryFeeCents;
+
+  /// El estimado que vio el cliente al pedir, si lo hubo.
+  final int? deliveryFeeEstimateCents;
+
+  /// Las propuestas, en orden.
+  final List<DeliveryFeeOffer> deliveryFeeOffers;
+
+  /// Cuántas veces más puede proponer otro monto el cliente.
+  final int counterOffersLeft;
+
+  /// Por qué se canceló, si quien lo canceló lo dijo.
+  final String? cancelReason;
+
+  /// A cuántos km queda la dirección, por calles (solo en el panel).
+  final double? deliveryDistanceKm;
+
+  /// Si el envío todavía no está acordado: el total no lo suma.
+  bool get deliveryFeePending =>
+      status != OrderStatus.cancelled &&
+      const {
+        DeliveryFeeStatus.toQuote,
+        DeliveryFeeStatus.waitingCustomer,
+        DeliveryFeeStatus.customerCountered,
+      }.contains(deliveryFeeStatus);
+
+  /// La última propuesta de la tienda (la que se acepta o se negocia).
+  DeliveryFeeOffer? get lastStoreOffer =>
+      deliveryFeeOffers.where((offer) => !offer.fromCustomer).lastOrNull;
+
+  /// La última propuesta, de cualquiera de los dos (la que se rechaza).
+  DeliveryFeeOffer? get lastOffer => deliveryFeeOffers.lastOrNull;
+}
+
+/// En qué está el envío de un pedido (como `DeliveryFeeStatus` en
+/// apps/server).
+enum DeliveryFeeStatus {
+  /// Recojo, los pedidos de antes y los con la dirección en texto.
+  notNeeded,
+
+  /// La tienda tiene que poner el costo.
+  toQuote,
+
+  /// La tienda propuso y espera al cliente.
+  waitingCustomer,
+
+  /// El cliente propuso otro monto y espera a la tienda.
+  customerCountered,
+  accepted,
+}
+
+/// Una propuesta del envío: de la tienda o del cliente, con su comentario.
+class DeliveryFeeOffer {
+  const DeliveryFeeOffer({
+    required this.id,
+    required this.fromCustomer,
+    required this.amountCents,
+    required this.createdAt,
+    this.comment,
+  });
+
+  factory DeliveryFeeOffer.fromJson(Object? json) => switch (json) {
+    {
+          'id': final String id,
+          'fromCustomer': final bool fromCustomer,
+          'amount': final String amount,
+          'createdAt': final String createdAt,
+        } &&
+        final Map<Object?, Object?> map =>
+      DeliveryFeeOffer(
+        id: id,
+        fromCustomer: fromCustomer,
+        amountCents: parseCents(amount),
+        comment: map['comment'] as String?,
+        createdAt: DateTime.parse(createdAt),
+      ),
+    _ => throw FormatException('No es una propuesta del envío', json),
+  };
+
+  final String id;
+  final bool fromCustomer;
+  final int amountCents;
+  final String? comment;
+  final DateTime createdAt;
 }
 
 /// Un producto que se cobró distinto de lo que mostraba el carrito: el

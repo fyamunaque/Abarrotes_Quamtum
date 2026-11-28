@@ -8,6 +8,7 @@ import 'package:neils/orders/fulfillment.dart';
 import 'package:neils/orders/http_order_repository.dart';
 import 'package:neils/orders/order.dart';
 import 'package:neils/orders/order_filter.dart';
+import 'package:neils/orders/order_repository.dart';
 import 'package:neils/orders/order_status.dart';
 
 void main() {
@@ -360,6 +361,128 @@ void main() {
           'El servidor respondió algo inesperado.',
         ),
       ),
+    );
+  });
+  group('el envío', () {
+    final offered = <String, Object?>{
+      ...order,
+      'status': 'pendingConfirmation',
+      'deliveryFeeStatus': 'waitingCustomer',
+      'deliveryFee': '6.2',
+      'deliveryFeeEstimate': '5.9',
+      'deliveryFeeOffers': [
+        {
+          'id': 'of-1',
+          'fromCustomer': false,
+          'amount': '6.2',
+          'comment': null,
+          'createdAt': '2026-11-20T15:00:00.000Z',
+        },
+        {
+          'id': 'of-2',
+          'fromCustomer': true,
+          'amount': '5',
+          'comment': 'vivo a 5 cuadras',
+          'createdAt': '2026-11-20T15:05:00.000Z',
+        },
+      ],
+      'counterOffersLeft': 2,
+      'cancelReason': null,
+    };
+
+    test('el pedido trae el estado, el costo, el estimado y el historial', () {
+      final read = Order.fromJson(offered);
+
+      expect(read.deliveryFeeStatus, DeliveryFeeStatus.waitingCustomer);
+      expect(read.deliveryFeeCents, 620);
+      expect(read.deliveryFeeEstimateCents, 590);
+      expect(read.counterOffersLeft, 2);
+      expect(read.deliveryFeeOffers.last.fromCustomer, isTrue);
+      expect(read.deliveryFeeOffers.last.amountCents, 500);
+      expect(read.deliveryFeeOffers.last.comment, 'vivo a 5 cuadras');
+      expect(read.lastStoreOffer?.id, 'of-1');
+      expect(read.lastOffer?.id, 'of-2');
+      expect(read.deliveryFeePending, isTrue);
+      // Sin los campos (un servidor anterior): sin envío.
+      expect(
+        Order.fromJson(order).deliveryFeeStatus,
+        DeliveryFeeStatus.notNeeded,
+      );
+    });
+
+    test('quote manda la dirección y lee el envío', () async {
+      final sent = <http.Request>[];
+      final repo = repository((request) async {
+        sent.add(request);
+        return json(200, {
+          'lines': <Object?>[],
+          'subtotal': '0',
+          'discount': '0',
+          'total': '0',
+          'delivery': {
+            'estimate': '6.2',
+            'distanceKm': 3.2,
+            'outsideZone': false,
+          },
+        });
+      });
+
+      final quote = await repo.quote(
+        const [],
+        idToken: 'el-token',
+        addressId: 'dir-casa',
+      );
+
+      expect(jsonDecode(sent.single.body)['addressId'], 'dir-casa');
+      expect(quote.delivery, (
+        estimateCents: 620,
+        distanceKm: 3.2,
+        outsideZone: false,
+      ));
+    });
+
+    test(
+      'aceptar, negociar y rechazar van a sus rutas con su cuerpo',
+      () async {
+        final sent = <http.Request>[];
+        final repo = repository((request) async {
+          sent.add(request);
+          return json(200, offered);
+        });
+
+        await repo.acceptDeliveryFee('el-token', 'o-1', offerId: 'of-1');
+        await repo.counterDeliveryFee(
+          'el-token',
+          'o-1',
+          offerId: 'of-1',
+          amountCents: 500,
+          comment: 'vivo a 5 cuadras',
+        );
+        await repo.rejectDeliveryFee(
+          'el-token',
+          'o-1',
+          offerId: 'of-2',
+          then: DeliveryFeeRejection.pickup,
+        );
+
+        expect(
+          [for (final r in sent) r.url.path],
+          [
+            '/orders/o-1/delivery-fee/accept',
+            '/orders/o-1/delivery-fee/counter',
+            '/orders/o-1/delivery-fee/reject',
+          ],
+        );
+        expect(sent.every((r) => r.method == 'POST'), isTrue);
+        expect(sent.first.headers['authorization'], 'Bearer el-token');
+        expect(jsonDecode(sent[0].body), {'offerId': 'of-1'});
+        expect(jsonDecode(sent[1].body), {
+          'offerId': 'of-1',
+          'amount': 5,
+          'comment': 'vivo a 5 cuadras',
+        });
+        expect(jsonDecode(sent[2].body), {'offerId': 'of-2', 'then': 'pickup'});
+      },
     );
   });
 }

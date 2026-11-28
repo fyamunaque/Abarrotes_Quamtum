@@ -16,6 +16,8 @@ import 'package:serverpod/serverpod.dart' as _is;
 import 'categories/category.dart' as _iwxpkdmg;
 import 'inventory/inventory_movement.dart' as _i976ojya;
 import 'inventory/movement_type.dart' as _i0rwgybl;
+import 'orders/delivery_fee_offer.dart' as _iay0gflk;
+import 'orders/delivery_fee_status.dart' as _iu0x7zb0;
 import 'orders/fulfillment_type.dart' as _iwaszz1h;
 import 'orders/order.dart' as _ia2sbmwd;
 import 'orders/order_item.dart' as _is46w9g4;
@@ -57,6 +59,8 @@ import 'vip/vip_customer.dart' as _i4hmll1q;
 export 'categories/category.dart';
 export 'inventory/inventory_movement.dart';
 export 'inventory/movement_type.dart';
+export 'orders/delivery_fee_offer.dart';
+export 'orders/delivery_fee_status.dart';
 export 'orders/fulfillment_type.dart';
 export 'orders/order.dart';
 export 'orders/order_item.dart';
@@ -331,6 +335,90 @@ class Protocol extends _is.DatabaseSerializationManager {
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'userId',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'delivery_fee_offers',
+      dartName: 'DeliveryFeeOffer',
+      schema: 'public',
+      module: 'abarrotes',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random_v7',
+        ),
+        _isp.ColumnDefinition(
+          name: 'orderId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue',
+        ),
+        _isp.ColumnDefinition(
+          name: 'fromCustomer',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+        ),
+        _isp.ColumnDefinition(
+          name: 'amountCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+        ),
+        _isp.ColumnDefinition(
+          name: 'comment',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'staffUserId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+      ],
+      foreignKeys: [
+        _isp.ForeignKeyDefinition(
+          constraintName: 'delivery_fee_offers_fk_0',
+          columns: ['orderId'],
+          referenceTable: 'orders',
+          referenceTableSchema: 'public',
+          referenceColumns: ['id'],
+          onUpdate: _isp.ForeignKeyAction.cascade,
+          onDelete: _isp.ForeignKeyAction.cascade,
+          matchType: null,
+        ),
+      ],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'delivery_fee_offers_order_created_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'orderId',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'createdAt',
             ),
           ],
           type: 'btree',
@@ -801,6 +889,38 @@ class Protocol extends _is.DatabaseSerializationManager {
           columnType: _isp.ColumnType.doublePrecision,
           isNullable: true,
           dartType: 'double?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryFeeStatus',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:DeliveryFeeStatus',
+          columnDefault: '\'notNeeded\'',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryFeeCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryFeeEstimateCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryDistanceMeters',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'cancelReason',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
         ),
         _isp.ColumnDefinition(
           name: 'pickupCode',
@@ -2563,6 +2683,39 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'double?',
         ),
         _isp.ColumnDefinition(
+          name: 'deliveryBaseCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryPerKmCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryRoadFactorPercent',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '130',
+        ),
+        _isp.ColumnDefinition(
+          name: 'deliveryZoneMeters',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'freeDeliveryFromCents',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: true,
+          dartType: 'int?',
+        ),
+        _isp.ColumnDefinition(
           name: 'updatedAt',
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: false,
@@ -2884,6 +3037,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _i0rwgybl.MovementType) {
       return _i0rwgybl.MovementType.fromJson(data) as T;
     }
+    if (t == _iay0gflk.DeliveryFeeOffer) {
+      return _iay0gflk.DeliveryFeeOffer.fromJson(data) as T;
+    }
+    if (t == _iu0x7zb0.DeliveryFeeStatus) {
+      return _iu0x7zb0.DeliveryFeeStatus.fromJson(data) as T;
+    }
     if (t == _iwaszz1h.FulfillmentType) {
       return _iwaszz1h.FulfillmentType.fromJson(data) as T;
     }
@@ -3007,6 +3166,14 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (t == _is.getType<_i0rwgybl.MovementType?>()) {
       return (data != null ? _i0rwgybl.MovementType.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_iay0gflk.DeliveryFeeOffer?>()) {
+      return (data != null ? _iay0gflk.DeliveryFeeOffer.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_iu0x7zb0.DeliveryFeeStatus?>()) {
+      return (data != null ? _iu0x7zb0.DeliveryFeeStatus.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_iwaszz1h.FulfillmentType?>()) {
       return (data != null ? _iwaszz1h.FulfillmentType.fromJson(data) : null)
@@ -3174,6 +3341,20 @@ class Protocol extends _is.DatabaseSerializationManager {
       return (data != null
               ? (data as List)
                     .map((e) => deserialize<_is46w9g4.OrderItem>(e))
+                    .toList()
+              : null)
+          as T;
+    }
+    if (t == List<_iay0gflk.DeliveryFeeOffer>) {
+      return (data as List)
+              .map((e) => deserialize<_iay0gflk.DeliveryFeeOffer>(e))
+              .toList()
+          as T;
+    }
+    if (t == _is.getType<List<_iay0gflk.DeliveryFeeOffer>?>()) {
+      return (data != null
+              ? (data as List)
+                    .map((e) => deserialize<_iay0gflk.DeliveryFeeOffer>(e))
                     .toList()
               : null)
           as T;
@@ -3347,6 +3528,8 @@ class Protocol extends _is.DatabaseSerializationManager {
       _iwxpkdmg.Category => 'Category',
       _i976ojya.InventoryMovement => 'InventoryMovement',
       _i0rwgybl.MovementType => 'MovementType',
+      _iay0gflk.DeliveryFeeOffer => 'DeliveryFeeOffer',
+      _iu0x7zb0.DeliveryFeeStatus => 'DeliveryFeeStatus',
       _iwaszz1h.FulfillmentType => 'FulfillmentType',
       _ia2sbmwd.Order => 'Order',
       _is46w9g4.OrderItem => 'OrderItem',
@@ -3405,6 +3588,10 @@ class Protocol extends _is.DatabaseSerializationManager {
         return 'InventoryMovement';
       case _i0rwgybl.MovementType():
         return 'MovementType';
+      case _iay0gflk.DeliveryFeeOffer():
+        return 'DeliveryFeeOffer';
+      case _iu0x7zb0.DeliveryFeeStatus():
+        return 'DeliveryFeeStatus';
       case _iwaszz1h.FulfillmentType():
         return 'FulfillmentType';
       case _ia2sbmwd.Order():
@@ -3503,6 +3690,12 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
     if (dataClassName == 'MovementType') {
       return deserialize<_i0rwgybl.MovementType>(data['data']);
+    }
+    if (dataClassName == 'DeliveryFeeOffer') {
+      return deserialize<_iay0gflk.DeliveryFeeOffer>(data['data']);
+    }
+    if (dataClassName == 'DeliveryFeeStatus') {
+      return deserialize<_iu0x7zb0.DeliveryFeeStatus>(data['data']);
     }
     if (dataClassName == 'FulfillmentType') {
       return deserialize<_iwaszz1h.FulfillmentType>(data['data']);
@@ -3638,6 +3831,8 @@ class Protocol extends _is.DatabaseSerializationManager {
         return _iwxpkdmg.Category.t;
       case _i976ojya.InventoryMovement:
         return _i976ojya.InventoryMovement.t;
+      case _iay0gflk.DeliveryFeeOffer:
+        return _iay0gflk.DeliveryFeeOffer.t;
       case _ia2sbmwd.Order:
         return _ia2sbmwd.Order.t;
       case _is46w9g4.OrderItem:

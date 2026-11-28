@@ -193,7 +193,9 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
     String? pickupCode,
     String? deliveryCode,
     String? withoutCodeReason,
+    String? cancelReason,
   }) async {
+    if (status == OrderStatus.cancelled) cancelReasons.add(cancelReason);
     pickupCodes.add(pickupCode);
     deliveryCodes.add(deliveryCode);
     withoutCodeReasons.add(withoutCodeReason);
@@ -228,6 +230,7 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
       orders[i],
       status,
       withoutCodeReason: withoutCodeReason,
+      cancelReason: cancelReason,
     );
   }
 
@@ -235,6 +238,10 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
     AdminOrder order,
     OrderStatus status, {
     String? withoutCodeReason,
+    String? cancelReason,
+    DeliveryFeeStatus? feeStatus,
+    int? feeCents,
+    List<DeliveryFeeOffer>? offers,
   }) => AdminOrder(
     order: Order(
       id: order.order.id,
@@ -257,9 +264,68 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
       createdAt: order.order.createdAt,
       lines: order.order.lines,
       allowedNextStatuses: allowedNextFor(order.order.fulfillmentType, status),
+      deliveryFeeStatus: feeStatus ?? order.order.deliveryFeeStatus,
+      deliveryFeeCents: feeCents ?? order.order.deliveryFeeCents,
+      deliveryFeeEstimateCents: order.order.deliveryFeeEstimateCents,
+      deliveryFeeOffers: offers ?? order.order.deliveryFeeOffers,
+      counterOffersLeft: order.order.counterOffersLeft,
+      deliveryDistanceKm: order.order.deliveryDistanceKm,
+      cancelReason: cancelReason ?? order.order.cancelReason,
     ),
     customer: order.customer,
   );
+
+  /// Cada costo propuesto: el pedido y el monto.
+  final proposals = <(String, int)>[];
+
+  /// Cada contrapropuesta aceptada: el pedido y la propuesta.
+  final acceptedCounters = <(String, String)>[];
+
+  /// El motivo de cada cancelación (null si no lo dijo).
+  final cancelReasons = <String?>[];
+
+  /// Como el servidor: la propuesta queda en el historial y el pedido
+  /// espera al cliente.
+  @override
+  Future<AdminOrder> proposeDeliveryFee(String id, int amountCents) async {
+    proposals.add((id, amountCents));
+    final i = orders.indexWhere((order) => order.id == id);
+    final current = orders[i];
+    final offers = current.order.deliveryFeeOffers;
+    return orders[i] = withStatus(
+      current,
+      current.order.status,
+      feeStatus: DeliveryFeeStatus.waitingCustomer,
+      feeCents: amountCents,
+      offers: [
+        ...offers,
+        DeliveryFeeOffer(
+          id: 'of-new-${offers.length}',
+          fromCustomer: false,
+          amountCents: amountCents,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      ],
+    );
+  }
+
+  /// Como el servidor: el envío queda acordado con la propuesta del
+  /// cliente.
+  @override
+  Future<AdminOrder> acceptCounter(String id, {required String offerId}) async {
+    acceptedCounters.add((id, offerId));
+    final i = orders.indexWhere((order) => order.id == id);
+    final current = orders[i];
+    final amount = current.order.deliveryFeeOffers
+        .firstWhere((offer) => offer.id == offerId)
+        .amountCents;
+    return orders[i] = withStatus(
+      current,
+      current.order.status,
+      feeStatus: DeliveryFeeStatus.accepted,
+      feeCents: amount,
+    );
+  }
 }
 
 /// Un pedido del panel para los tests: a domicilio (con [hasDeliveryCode],
@@ -312,9 +378,23 @@ AdminOrder adminOrder(
   String? deliveryDetails,
   String? deliveryReference,
   ({double latitude, double longitude})? deliveryLocation,
+
+  /// El envío acordado (a domicilio).
+  DeliveryFeeStatus deliveryFeeStatus = DeliveryFeeStatus.notNeeded,
+  int deliveryFeeCents = 0,
+  int? deliveryFeeEstimateCents,
+  List<DeliveryFeeOffer> deliveryFeeOffers = const [],
+  double? deliveryDistanceKm,
 }) => AdminOrder(
   order: Order(
     id: id,
+    deliveryFeeStatus: deliveryFeeStatus,
+    deliveryFeeCents: deliveryFeeCents,
+    deliveryFeeEstimateCents: deliveryFeeEstimateCents,
+    deliveryFeeOffers: deliveryFeeOffers,
+    counterOffersLeft:
+        3 - deliveryFeeOffers.where((offer) => offer.fromCustomer).length,
+    deliveryDistanceKm: deliveryDistanceKm,
     number: number,
     pointsEarned: pointsEarned,
     rewardVoucherName: rewardVoucherName,
@@ -1179,14 +1259,38 @@ class FakeOrderRepository implements OrderRepository {
   /// El vale con que se hizo cada pedido.
   final placedVoucherIds = <String?>[];
 
+  /// La dirección con que se pidió cada cotización.
+  final quoteAddressIds = <String?>[];
+
+  /// El envío que dice la cotización por defecto (null: no lo manda).
+  QuoteDelivery? deliveryEstimate;
+
+  /// Si está, el envío de la cotización según la dirección pedida (en
+  /// lugar de [deliveryEstimate]).
+  QuoteDelivery? Function(String? addressId)? deliveryEstimateFor;
+
+  /// Si está, cada cotización espera a que se complete (para verla
+  /// cargando).
+  Completer<void>? quoteGate;
+
+  /// Cada respuesta del cliente al envío: (`accept`, `counter`, `cancel` o
+  /// `pickup`, el pedido, la propuesta).
+  final feeActions = <(String, String, String)>[];
+
+  /// Cada contrapropuesta: el monto y el comentario.
+  final counters = <(int, String?)>[];
+
   @override
   Future<Quote> quote(
     List<QuoteLineRequest> lines, {
     String? idToken,
     String? voucherId,
+    String? addressId,
   }) async {
     quotes.add((lines, idToken));
     quoteVoucherIds.add(voucherId);
+    quoteAddressIds.add(addressId);
+    if (quoteGate case final gate?) await gate.future;
     if (quoteFailure case final failure?) throw failure;
     if (quoteWith case final quoteWith?) {
       return quoteWith(lines).forRequest(lines);
@@ -1249,6 +1353,10 @@ class FakeOrderRepository implements OrderRepository {
       pointsEstimate: pointsEstimate,
       vouchers: usable,
       voucher: applied,
+      delivery: switch (deliveryEstimateFor) {
+        final estimateFor? => estimateFor(addressId),
+        null => deliveryEstimate,
+      },
     );
   }
 
@@ -1410,6 +1518,120 @@ class FakeOrderRepository implements OrderRepository {
       createdAt: order.createdAt,
       lines: order.lines,
     );
+  }
+
+  /// Como el servidor: aceptar suma el envío al total.
+  @override
+  Future<Order> acceptDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+  }) async {
+    final order = _forFee(orderId, offerId, 'accept');
+    final fee = order.deliveryFeeOffers
+        .firstWhere((o) => o.id == offerId)
+        .amountCents;
+    return _save(
+      order,
+      totalCents: order.totalCents + fee,
+      feeStatus: DeliveryFeeStatus.accepted,
+      feeCents: fee,
+    );
+  }
+
+  /// Como el servidor: la propuesta queda en el historial y le queda una
+  /// menos.
+  @override
+  Future<Order> counterDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required int amountCents,
+    String? comment,
+  }) async {
+    final order = _forFee(orderId, offerId, 'counter');
+    counters.add((amountCents, comment));
+    return _save(
+      order,
+      feeStatus: DeliveryFeeStatus.customerCountered,
+      offers: [
+        ...order.deliveryFeeOffers,
+        DeliveryFeeOffer(
+          id: 'o-${order.deliveryFeeOffers.length + 1}',
+          fromCustomer: true,
+          amountCents: amountCents,
+          comment: comment,
+          createdAt: DateTime.utc(2026, 11, 20, 16),
+        ),
+      ],
+      counterOffersLeft: order.counterOffersLeft - 1,
+    );
+  }
+
+  /// Como el servidor: cancelar deja el motivo; recoger lo pasa a recojo,
+  /// con su código y sin envío.
+  @override
+  Future<Order> rejectDeliveryFee(
+    String idToken,
+    String orderId, {
+    required String offerId,
+    required DeliveryFeeRejection then,
+  }) async {
+    final order = _forFee(orderId, offerId, then.name);
+    return switch (then) {
+      DeliveryFeeRejection.cancel => _save(
+        order,
+        status: OrderStatus.cancelled,
+        cancelReason: 'No aceptaste el envío',
+      ),
+      DeliveryFeeRejection.pickup => _save(
+        order,
+        pickup: true,
+        feeStatus: DeliveryFeeStatus.notNeeded,
+        feeCents: 0,
+      ),
+    };
+  }
+
+  Order _forFee(String orderId, String offerId, String action) {
+    feeActions.add((action, orderId, offerId));
+    return orders.firstWhere((order) => order.id == orderId);
+  }
+
+  Order _save(
+    Order order, {
+    OrderStatus? status,
+    int? totalCents,
+    DeliveryFeeStatus? feeStatus,
+    int? feeCents,
+    List<DeliveryFeeOffer>? offers,
+    int? counterOffersLeft,
+    String? cancelReason,
+    bool pickup = false,
+  }) {
+    final saved = Order(
+      id: order.id,
+      number: order.number,
+      status: status ?? order.status,
+      fulfillmentType: pickup ? FulfillmentType.pickup : order.fulfillmentType,
+      totalCents: totalCents ?? order.totalCents,
+      deliveryAddress: pickup ? null : order.deliveryAddress,
+      deliveryAddressLabel: pickup ? null : order.deliveryAddressLabel,
+      deliveryDetails: pickup ? null : order.deliveryDetails,
+      deliveryReference: pickup ? null : order.deliveryReference,
+      pickupCode: pickup ? 'K7M2XQ' : order.pickupCode,
+      deliveryCode: pickup ? null : order.deliveryCode,
+      createdAt: order.createdAt,
+      lines: order.lines,
+      deliveryFeeStatus: feeStatus ?? order.deliveryFeeStatus,
+      deliveryFeeCents: feeCents ?? order.deliveryFeeCents,
+      deliveryFeeEstimateCents: order.deliveryFeeEstimateCents,
+      deliveryFeeOffers: offers ?? order.deliveryFeeOffers,
+      counterOffersLeft: counterOffersLeft ?? order.counterOffersLeft,
+      cancelReason: cancelReason ?? order.cancelReason,
+    );
+    orders[orders.indexOf(order)] = saved;
+    return saved;
   }
 }
 

@@ -118,8 +118,11 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    prueba, confirmar el pedido. A domicilio, la primera vez el carrito pide la dirección ahí mismo
    (Casa, Trabajo u Otra, el departamento, la referencia y "Usar mi ubicación actual": el
    navegador pide el permiso de ubicación); queda guardada y la próxima vez aparece sola, con
-   "Cambiar" para elegir otra. Termina en **Mis pedidos**, con el seguimiento en "Pendiente" (en
-   escritorio, la lista y el pedido lado a lado) y la dirección con su referencia.
+   "Cambiar" para elegir otra. El ticket muestra el **envío estimado** a esa dirección ("Lo
+   confirma la tienda", sumado al total; sin la ubicación de la tienda o sin tarifa, "lo calcula
+   la tienda"). Termina en **Mis pedidos**, con el seguimiento en "Pendiente" (en escritorio, la
+   lista y el pedido lado a lado), la dirección con su referencia, "La tienda está calculando tu
+   envío" y el total con "+ envío por confirmar".
    - En "Mi cuenta", **Mis direcciones**: agregar otra, marcarla como principal,
      editarla o borrarla. De vuelta en la portada, con la cuenta
    abierta aparece la pestaña **Frecuentes**, con lo que se acaba de pedir.
@@ -132,7 +135,14 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    dirección con su detalle y su referencia, y **Ver en Maps**, la ruta desde la tienda hasta la
    ubicación que guardó el cliente (sin ella, hasta la dirección). La ubicación de la tienda se
    cambia en **Tienda** ("Usar la ubicación de este dispositivo" o pegando las coordenadas de
-   Google Maps; los datos de ejemplo traen una). Luego **Confirmar** y **Marcar en camino**.
+   Google Maps; los datos de ejemplo traen una). **El envío:** "A 3.2 km · sugerido S/ 6.20";
+   "Confirmar" está desactivado ("Falta que el cliente acepte el envío"). Con "Costo del envío"
+   (empieza con la sugerencia), **Enviar al cliente**; en la tienda, en **Mis pedidos**,
+   **Actualizar**: "Envío: S/ 6.20 — responde para seguir". **Negociar** con un monto menor y un
+   comentario ("vivo a 5 cuadras"); en el panel aparece "El cliente propone S/ 5.00" y
+   **Aceptar S/ 5.00**. Ya acordado, el total del pedido lo suma. Luego **Confirmar** y **Marcar
+   en camino**. (También se puede mostrar **Recoger en tienda** o **Cancelar pedido** desde Mis
+   pedidos: piden confirmar; y en el panel, cancelar pide un motivo opcional que el cliente ve.)
 5. **De vuelta en la tienda:** en **Mis pedidos**, **Actualizar**: el seguimiento avanza hasta "En
    camino", con el código de entrega en grande. En el panel, **Marcar entregado** pide ese
    código, como lo haría el repartidor (con la cuenta admin, también se puede entregar sin

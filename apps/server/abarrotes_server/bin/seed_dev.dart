@@ -85,8 +85,10 @@ Future<void> main(List<String> args) async {
     )
     ..writeln(
       storeLocation
-          ? 'Tienda: ubicación de ejemplo (-12.0870, -77.0390).'
-          : 'Tienda: ya tenía su ubicación, no se tocó.',
+          ? 'Tienda: la ubicación de ejemplo (-12.0870, -77.0390) y la tarifa '
+                'de delivery (S/ 3.00 + S/ 1.00 por km, zona de 7 km, gratis '
+                'desde S/ 100), lo que le faltaba.'
+          : 'Tienda: ya tenía su ubicación y su tarifa, no se tocaron.',
     );
   await pod.shutdown(exitProcess: false);
 }

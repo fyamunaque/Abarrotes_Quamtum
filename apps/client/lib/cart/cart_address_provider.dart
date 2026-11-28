@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../addresses/address.dart';
+import '../addresses/address_providers.dart';
 import '../session/session.dart';
 import '../session/session_provider.dart';
 
@@ -29,6 +30,23 @@ class CartAddressNotifier extends Notifier<String?> {
   /// Elige la dirección [addressId]; con null, la principal.
   void choose(String? addressId) => state = addressId;
 }
+
+/// La dirección guardada a la que va el carrito ahora (la que muestra su
+/// tarjeta): la cotización pide el envío a esta. Null sin cuenta, sin
+/// direcciones o mientras cargan (el servidor usa la principal).
+final cartDeliveryAddressIdProvider = Provider<String?>((ref) {
+  final signedIn = ref.watch(
+    sessionProvider.select((session) => session is SignedIn),
+  );
+  if (!signedIn) return null;
+  return switch (ref.watch(myAddressesProvider).value) {
+    final addresses? => cartAddressOf(
+      addresses,
+      ref.watch(cartAddressProvider),
+    )?.id,
+    null => null,
+  };
+});
 
 /// A cuál de [addresses] va el pedido: la elegida ([chosen]) si sigue
 /// guardada; si no, la principal. Null sin direcciones.
