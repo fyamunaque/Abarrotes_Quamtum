@@ -60,6 +60,8 @@ class _StoreLocationSectionState extends ConsumerState<StoreLocationSection> {
     });
     try {
       final point = await ref.read(locationRepositoryProvider).current();
+      // Si salió de Tienda mientras el GPS buscaba, el campo ya no existe.
+      if (!mounted) return;
       widget.controller.text = formatCoordinates(
         point.latitude,
         point.longitude,
