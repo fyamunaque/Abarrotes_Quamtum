@@ -64,7 +64,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   /// Hace el pedido; a domicilio, a la dirección que muestra el carrito. Sin
   /// ninguna guardada, no lo manda: dice que falta y lleva la pantalla
   /// hasta el formulario (desde la barra puede no estar a la vista). Si la
-  /// lista no terminó de cargar, el servidor usa la principal.
+  /// lista no terminó de cargar, va la elegida con "Cambiar" o, sin ella, el
+  /// servidor usa la principal.
   Future<void> _confirm() async {
     final checkout = ref.read(checkoutProvider);
     if (checkout.busy) return;
@@ -88,6 +89,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           return;
         }
         addressId = address.id;
+      } else {
+        // La lista todavía carga (o no cargó): va la que eligió con
+        // "Cambiar", si eligió una; si no, el servidor usa la principal.
+        addressId = ref.read(cartAddressProvider);
       }
     }
     final order = await notifier.confirm(addressId: addressId);
