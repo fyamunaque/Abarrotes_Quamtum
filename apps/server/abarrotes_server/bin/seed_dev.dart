@@ -32,7 +32,7 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  final (products, photos, orders, rewardRules) = await pod.withSession(
+  final (products, photos, orders, rewards) = await pod.withSession(
     (session) async => (
       await seedDevData(session),
       await seedDevPhotos(session),
@@ -61,10 +61,12 @@ Future<void> main(List<String> args) async {
             'hasta hoy.',
       _ => 'Pedidos: $orders pedidos de ejemplo en los últimos 30 días.',
     })
-    ..writeln(
-      rewardRules == 0
-          ? 'Recompensas: ya estaban configuradas, no se agregó nada.'
-          : 'Recompensas: encendidas, con $rewardRules reglas de ejemplo.',
-    );
+    ..writeln(switch (rewards) {
+      (rules: 0, items: 0) =>
+        'Recompensas: ya estaban configuradas, no se agregó nada.',
+      (:final rules, :final items) =>
+        'Recompensas: encendidas, con $rules reglas y $items premios de '
+            'ejemplo.',
+    });
   await pod.shutdown(exitProcess: false);
 }

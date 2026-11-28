@@ -16,6 +16,8 @@ import 'order_number.dart';
 import 'order_status_notifier.dart';
 import 'pickup_code.dart';
 import 'states/order_states.dart';
+import 'voucher_benefits.dart';
+import 'voucher_discount.dart';
 
 /// Una línea del pedido tal como la manda el cliente. Los precios los pone el
 /// servidor: [shownUnitPriceCents] es el que mostraba el carrito, y solo se
@@ -47,6 +49,17 @@ typedef PlacedOrder = ({
   List<String> notices,
 });
 
+/// Cómo se cobraría un carrito: las líneas (con el regalo del vale, si lo
+/// hay), los productos para mostrarlas, los puntos que daría, los vales del
+/// cliente que sirven para ese carrito y el que se aplicó.
+typedef OrderQuote = ({
+  PricedCart cart,
+  Map<UuidValue, Product> products,
+  int pointsEstimate,
+  List<VoucherOffer> vouchers,
+  AppliedVoucher? voucher,
+});
+
 /// En qué va un pedido, para que el cliente filtre los suyos: en curso (ni
 /// entregado ni cancelado), entregado (o recogido) o cancelado.
 enum OrderProgress { active, delivered, cancelled }
@@ -65,6 +78,7 @@ class OrdersService {
     this._notifier = const NoOrderStatusNotifier(),
     this._audit = const DbAuditLogRepository(),
     this._events = const NoOrderEvents(),
+    this._vouchers = const NoVoucherBenefits(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -79,6 +93,10 @@ class OrdersService {
   /// Las recompensas: al entregarse un pedido dan sus puntos, y la
   /// cotización los estima.
   final OrderEvents _events;
+
+  /// Los vales de recompensas: los que sirven para un carrito y usarlos al
+  /// pedir.
+  final VoucherBenefits _vouchers;
   final DateTime Function() _now;
 
   /// Cuántos códigos se prueban antes de rendirse: con mil millones
@@ -104,6 +122,12 @@ class OrdersService {
   /// antes de escribir nada: dos pedidos a la vez se ordenan ahí. Si se
   /// bloquearan recién al descontar el stock, cada uno ya tendría la fila
   /// tomada por la clave foránea de sus líneas y se trabarían (deadlock).
+  ///
+  /// Con [voucherId], el vale de recompensas, después de las promociones:
+  /// descuenta del total o agrega su producto gratis como regalo. Se bloquea
+  /// después de los productos (el producto gratis va con ellos). Si no
+  /// sirve, 400 con el porqué; solo un producto gratis sin stock deja pedir
+  /// sin el vale, que sigue disponible (va en `notices`).
   Future<PlacedOrder> create(
     Session session, {
     required User customer,
@@ -111,6 +135,7 @@ class OrdersService {
     required FulfillmentType fulfillmentType,
     String? deliveryAddress,
     required List<OrderLineInput> lines,
+    UuidValue? voucherId,
   }) async {
     final pickup = fulfillmentType == FulfillmentType.pickup;
     if (!pickup && deliveryAddress == null) {
@@ -142,6 +167,7 @@ class OrdersService {
         quantities: quantities,
         shownPrices: shownPrices,
         shownLineTotals: shownLineTotals,
+        voucherId: voucherId,
       );
     } on DatabaseUniqueViolationException {
       // Dos pedidos de recojo sacaron el mismo código a la vez: el índice
@@ -161,12 +187,15 @@ class OrdersService {
     required Map<UuidValue, int> quantities,
     required Map<UuidValue, int> shownPrices,
     required Map<UuidValue, int> shownLineTotals,
+    required UuidValue? voucherId,
   }) {
     final productIds = quantities.keys.toList()
       ..sort((a, b) => a.toString().compareTo(b.toString()));
 
     return session.db.transaction((transaction) async {
       final now = _now().toUtc();
+      // El id del pedido va antes que el pedido: el vale lo anota al usarse.
+      final orderId = const Uuid().v7obj();
       final giftIds = await _pricing.giftProductIds(
         session,
         productIds.toSet(),
@@ -174,11 +203,26 @@ class OrdersService {
         transaction: transaction,
         customerId: customer.id,
       );
+      // El vale, sin bloquear todavía: si regala un producto, ese se bloquea
+      // con los demás.
+      final voucherOffer = voucherId == null
+          ? null
+          : (await _vouchers.availableFor(
+              session,
+              customer.id!,
+              transaction: transaction,
+            )).where((offer) => offer.id == voucherId).firstOrNull;
+      final rewardProductId = voucherOffer?.type == RewardItemType.freeProduct
+          ? voucherOffer!.productId
+          : null;
       final products = {
         for (final product in await Product.db.find(
           session,
-          where: (product) =>
-              product.id.inSet(<UuidValue>{...productIds, ...giftIds}),
+          where: (product) => product.id.inSet(<UuidValue>{
+            ...productIds,
+            ...giftIds,
+            ?rewardProductId,
+          }),
           orderBy: (product) => product.id,
           lockMode: LockMode.forUpdate,
           transaction: transaction,
@@ -244,15 +288,65 @@ class OrdersService {
               ),
       ];
 
+      final notices = [...cart.notices];
+      AppliedVoucher? applied;
+      if (voucherId != null) {
+        if (voucherOffer?.type == RewardItemType.freeProduct) {
+          final (voucher, problem) = applyVoucher(
+            voucherOffer!,
+            cart,
+            products,
+          );
+          if (problem != null) {
+            // Sin stock o de baja: se pide sin el vale, que queda disponible.
+            notices.add(problem);
+          } else {
+            await _vouchers.use(
+              session,
+              voucherId,
+              customerId: customer.id!,
+              orderId: orderId,
+              transaction: transaction,
+            );
+            applied = voucher;
+          }
+        } else {
+          // Si no estaba disponible, use responde por qué.
+          final offer = await _vouchers.use(
+            session,
+            voucherId,
+            customerId: customer.id!,
+            orderId: orderId,
+            transaction: transaction,
+          );
+          if (offer.type == RewardItemType.freeProduct) {
+            // Se liberó mientras tanto (un pedido cancelado) y su producto
+            // no quedó bloqueado con los demás.
+            throw const ApiException.conflict(
+              'Tu vale cambió: vuelve a intentarlo',
+            );
+          }
+          final (voucher, problem) = applyVoucher(offer, cart, products);
+          if (problem != null) throw ApiException.badRequest(problem);
+          applied = voucher;
+        }
+      }
+      final rewardDiscount = applied?.discountCents ?? 0;
+      final rewardGift = applied?.giftLine;
+      final lines = [...cart.lines, ?rewardGift];
+
       final order = await Order.db.insertRow(
         session,
         Order(
+          id: orderId,
           number: await nextOrderNumber(session, transaction),
           status: OrderStatus.pendingConfirmation,
           fulfillmentType: fulfillmentType,
-          totalCents: cart.totalCents,
+          totalCents: cart.totalCents - rewardDiscount,
           subtotalCents: cart.subtotalCents,
-          discountCents: cart.discountCents,
+          discountCents: cart.discountCents + rewardDiscount,
+          rewardDiscountCents: rewardDiscount,
+          rewardVoucherName: applied?.offer.name,
           deliveryAddress: deliveryAddress,
           pickupCode: fulfillmentType == FulfillmentType.pickup
               ? await _freeCode(session, transaction, (o) => o.pickupCode)
@@ -267,13 +361,14 @@ class OrdersService {
         transaction: transaction,
       );
       await OrderItem.db.insert(session, [
-        for (final line in cart.lines)
+        for (final line in lines)
           OrderItem(
             quantity: line.quantity,
             unitPriceCents: line.unitPriceCents,
             listUnitPriceCents: line.listUnitPriceCents,
             lineTotalCents: line.lineTotalCents,
             isGift: line.isGift,
+            fromReward: identical(line, rewardGift),
             promotions: line.promotions,
             orderId: order.id!,
             productId: line.productId,
@@ -288,8 +383,9 @@ class OrdersService {
       }
 
       // Si un producto no alcanza, inventory responde 409 y la transacción
-      // deshace también el pedido. Los regalos ya vienen limitados al stock.
-      for (final line in cart.lines) {
+      // deshace también el pedido. Los regalos ya vienen limitados al stock
+      // (el del vale también).
+      for (final line in lines) {
         await _inventory.record(
           session,
           (
@@ -310,11 +406,7 @@ class OrdersService {
         include: _customerInclude,
         transaction: transaction,
       );
-      return (
-        order: placed!,
-        priceChanges: priceChanges,
-        notices: cart.notices,
-      );
+      return (order: placed!, priceChanges: priceChanges, notices: notices);
     });
   }
 
@@ -324,14 +416,16 @@ class OrdersService {
   /// productos que no existen o están de baja no entran y van en los
   /// avisos. Devuelve también los productos (comprados y de regalo), para
   /// mostrarlos.
-  Future<
-    ({PricedCart cart, Map<UuidValue, Product> products, int pointsEstimate})
-  >
-  quote(
+  ///
+  /// Con cuenta, también sus vales que sirven para el carrito; con
+  /// [voucherId], aplica ese (si no sirve, el porqué va en los avisos). Los
+  /// puntos se estiman sobre lo que se pagaría, con el vale.
+  Future<OrderQuote> quote(
     Session session, {
     required Shopper shopper,
     UuidValue? customerId,
     required List<({UuidValue productId, int quantity})> lines,
+    UuidValue? voucherId,
   }) async {
     final quantities = <UuidValue, int>{};
     for (final line in lines) {
@@ -375,22 +469,49 @@ class OrdersService {
       for (final line in priced.lines)
         if (line.isGift && !found.containsKey(line.productId)) line.productId,
     };
+    final offers = customerId == null
+        ? const <VoucherOffer>[]
+        : await _vouchers.availableFor(session, customerId);
+    final missing = {
+      ...giftIds,
+      for (final offer in offers)
+        if (offer.productId case final id? when !found.containsKey(id)) id,
+    };
     final products = {
       ...found,
-      if (giftIds.isNotEmpty)
-        for (final gift in await Product.db.find(
+      if (missing.isNotEmpty)
+        for (final product in await Product.db.find(
           session,
-          where: (product) => product.id.inSet(giftIds),
+          where: (product) => product.id.inSet(missing),
         ))
-          gift.id!: gift,
+          product.id!: product,
     };
+    final priceNotices = [...notices, ...priced.notices];
+    final pricedCart = PricedCart(lines: priced.lines, notices: priceNotices);
+    final usable = [
+      for (final offer in offers)
+        if (applyVoucher(offer, pricedCart, products).$2 == null) offer,
+    ];
+    AppliedVoucher? applied;
+    if (voucherId != null) {
+      final offer = offers.where((offer) => offer.id == voucherId).firstOrNull;
+      if (offer == null) {
+        priceNotices.add('Este vale ya no está disponible');
+      } else {
+        final (voucher, problem) = applyVoucher(offer, pricedCart, products);
+        if (problem != null) priceNotices.add(problem);
+        applied = voucher;
+      }
+    }
     final cart = PricedCart(
-      lines: priced.lines,
-      notices: [...notices, ...priced.notices],
+      lines: [...priced.lines, ?applied?.giftLine],
+      notices: priceNotices,
     );
     return (
       cart: cart,
       products: products,
+      vouchers: usable,
+      voucher: applied,
       pointsEstimate: await _events.estimatePoints(
         session,
         customerId: customerId,
@@ -404,7 +525,7 @@ class OrdersService {
               isGift: line.isGift,
             ),
         ],
-        totalCents: cart.totalCents,
+        totalCents: cart.totalCents - (applied?.discountCents ?? 0),
         placedAt: _now().toUtc(),
       ),
     );

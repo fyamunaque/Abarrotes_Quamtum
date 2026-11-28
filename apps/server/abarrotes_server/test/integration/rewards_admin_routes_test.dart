@@ -399,6 +399,9 @@ void main() {
         'redeemed': 30,
         'expired': 10,
         'adjusted': 3,
+        'refunded': 0,
+        'availableVouchers': 0,
+        'topItems': <Object?>[],
       });
     });
 

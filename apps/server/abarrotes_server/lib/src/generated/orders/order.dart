@@ -34,6 +34,8 @@ abstract class Order
     this.deliveryCode,
     this.deliveredWithoutCodeReason,
     this.pointsEarned,
+    int? rewardDiscountCents,
+    this.rewardVoucherName,
     DateTime? createdAt,
     DateTime? updatedAt,
     required this.customerId,
@@ -43,6 +45,7 @@ abstract class Order
        fulfillmentType = fulfillmentType ?? _icim3nyh.FulfillmentType.delivery,
        subtotalCents = subtotalCents ?? 0,
        discountCents = discountCents ?? 0,
+       rewardDiscountCents = rewardDiscountCents ?? 0,
        createdAt = createdAt ?? DateTime.now(),
        updatedAt = updatedAt ?? DateTime.now();
 
@@ -60,6 +63,8 @@ abstract class Order
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
     int? pointsEarned,
+    int? rewardDiscountCents,
+    String? rewardVoucherName,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _is.UuidValue customerId,
@@ -97,6 +102,8 @@ abstract class Order
       deliveredWithoutCodeReason:
           jsonSerialization['deliveredWithoutCodeReason'] as String?,
       pointsEarned: jsonSerialization['pointsEarned'] as int?,
+      rewardDiscountCents: jsonSerialization['rewardDiscountCents'] as int?,
+      rewardVoucherName: jsonSerialization['rewardVoucherName'] as String?,
       createdAt: jsonSerialization['createdAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['createdAt']),
@@ -169,6 +176,12 @@ abstract class Order
   /// OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
   int? pointsEarned;
 
+  /// Lo que descontó el vale de recompensas (va incluido en discountCents).
+  int rewardDiscountCents;
+
+  /// El nombre del vale que usó, como copia para el ticket y el panel.
+  String? rewardVoucherName;
+
   DateTime createdAt;
 
   /// Serverpod no tiene @updatedAt: lo actualiza quien modifica el pedido.
@@ -200,6 +213,8 @@ abstract class Order
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
     int? pointsEarned,
+    int? rewardDiscountCents,
+    String? rewardVoucherName,
     DateTime? createdAt,
     DateTime? updatedAt,
     _is.UuidValue? customerId,
@@ -225,6 +240,8 @@ abstract class Order
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
       if (pointsEarned != null) 'pointsEarned': pointsEarned,
+      'rewardDiscountCents': rewardDiscountCents,
+      if (rewardVoucherName != null) 'rewardVoucherName': rewardVoucherName,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -252,6 +269,8 @@ abstract class Order
       if (deliveredWithoutCodeReason != null)
         'deliveredWithoutCodeReason': deliveredWithoutCodeReason,
       if (pointsEarned != null) 'pointsEarned': pointsEarned,
+      'rewardDiscountCents': rewardDiscountCents,
+      if (rewardVoucherName != null) 'rewardVoucherName': rewardVoucherName,
       'createdAt': createdAt.toJson(),
       'updatedAt': updatedAt.toJson(),
       'customerId': customerId.toJson(),
@@ -312,6 +331,8 @@ class _OrderImpl extends Order {
     String? deliveryCode,
     String? deliveredWithoutCodeReason,
     int? pointsEarned,
+    int? rewardDiscountCents,
+    String? rewardVoucherName,
     DateTime? createdAt,
     DateTime? updatedAt,
     required _is.UuidValue customerId,
@@ -331,6 +352,8 @@ class _OrderImpl extends Order {
          deliveryCode: deliveryCode,
          deliveredWithoutCodeReason: deliveredWithoutCodeReason,
          pointsEarned: pointsEarned,
+         rewardDiscountCents: rewardDiscountCents,
+         rewardVoucherName: rewardVoucherName,
          createdAt: createdAt,
          updatedAt: updatedAt,
          customerId: customerId,
@@ -356,6 +379,8 @@ class _OrderImpl extends Order {
     Object? deliveryCode = _Undefined,
     Object? deliveredWithoutCodeReason = _Undefined,
     Object? pointsEarned = _Undefined,
+    int? rewardDiscountCents,
+    Object? rewardVoucherName = _Undefined,
     DateTime? createdAt,
     DateTime? updatedAt,
     _is.UuidValue? customerId,
@@ -382,6 +407,10 @@ class _OrderImpl extends Order {
           ? deliveredWithoutCodeReason
           : this.deliveredWithoutCodeReason,
       pointsEarned: pointsEarned is int? ? pointsEarned : this.pointsEarned,
+      rewardDiscountCents: rewardDiscountCents ?? this.rewardDiscountCents,
+      rewardVoucherName: rewardVoucherName is String?
+          ? rewardVoucherName
+          : this.rewardVoucherName,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       customerId: customerId ?? this.customerId,
@@ -465,6 +494,17 @@ class OrderUpdateTable extends _is.UpdateTable<OrderTable> {
     value,
   );
 
+  _is.ColumnValue<int, int> rewardDiscountCents(int value) => _is.ColumnValue(
+    table.rewardDiscountCents,
+    value,
+  );
+
+  _is.ColumnValue<String, String> rewardVoucherName(String? value) =>
+      _is.ColumnValue(
+        table.rewardVoucherName,
+        value,
+      );
+
   _is.ColumnValue<DateTime, DateTime> createdAt(DateTime value) =>
       _is.ColumnValue(
         table.createdAt,
@@ -542,6 +582,15 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
       'pointsEarned',
       this,
     );
+    rewardDiscountCents = _is.ColumnInt(
+      'rewardDiscountCents',
+      this,
+      hasDefault: true,
+    );
+    rewardVoucherName = _is.ColumnString(
+      'rewardVoucherName',
+      this,
+    );
     createdAt = _is.ColumnDateTime(
       'createdAt',
       this,
@@ -602,6 +651,12 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
   /// Los puntos de recompensas que dio al entregarse (los escribe
   /// OrdersService con lo que devuelve OrderEvents.delivered). Null antes.
   late final _is.ColumnInt pointsEarned;
+
+  /// Lo que descontó el vale de recompensas (va incluido en discountCents).
+  late final _is.ColumnInt rewardDiscountCents;
+
+  /// El nombre del vale que usó, como copia para el ticket y el panel.
+  late final _is.ColumnString rewardVoucherName;
 
   late final _is.ColumnDateTime createdAt;
 
@@ -676,6 +731,8 @@ class OrderTable extends _is.Table<_is.UuidValue?> {
     deliveryCode,
     deliveredWithoutCodeReason,
     pointsEarned,
+    rewardDiscountCents,
+    rewardVoucherName,
     createdAt,
     updatedAt,
     customerId,

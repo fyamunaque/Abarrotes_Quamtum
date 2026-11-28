@@ -35,6 +35,7 @@ import 'src/promotions/promotions_service.dart';
 import 'src/push/fcm_push_sender.dart';
 import 'src/push/google_access_tokens.dart';
 import 'src/push/push_sender.dart';
+import 'src/rewards/db_voucher_benefits.dart';
 import 'src/rewards/reward_ledger.dart';
 import 'src/rewards/rewards_account_events.dart';
 import 'src/rewards/rewards_admin_service.dart';
@@ -158,6 +159,8 @@ void run(List<String> args) async {
           vips: vips,
           push: RewardsPush(sender: push, run: pod.withSession),
         ),
+        // Los vales de recompensas en el carrito y al pedir.
+        vouchers: DbVoucherBenefits(ledger: ledger),
       ),
       guards,
       shoppers: shoppers,

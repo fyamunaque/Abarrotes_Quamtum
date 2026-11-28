@@ -21,6 +21,8 @@ class Order {
     this.hasDeliveryCode = false,
     this.deliveredWithoutCodeReason,
     this.pointsEarned,
+    this.rewardDiscountCents = 0,
+    this.rewardVoucherName,
     this.readyForPickupAt,
     this.allowedNextStatuses = const [],
     this.priceChanges = const [],
@@ -68,6 +70,12 @@ class Order {
         deliveredWithoutCodeReason:
             json['deliveredWithoutCodeReason'] as String?,
         pointsEarned: json['pointsEarned'] as int?,
+        // Sin los campos (un servidor anterior), sin vale.
+        rewardDiscountCents: switch (json['rewardDiscount']) {
+          final String discount => parseCents(discount),
+          _ => 0,
+        },
+        rewardVoucherName: json['rewardVoucherName'] as String?,
         readyForPickupAt: switch (json['readyForPickupAt']) {
           final String at => DateTime.parse(at),
           _ => null,
@@ -144,6 +152,13 @@ class Order {
 
   /// Los puntos de recompensas que dio al entregarse (null antes).
   final int? pointsEarned;
+
+  /// Lo que descontó el vale de recompensas (va incluido en
+  /// [discountCents]).
+  final int rewardDiscountCents;
+
+  /// El nombre del vale que usó, si usó uno.
+  final String? rewardVoucherName;
 
   /// Cuándo quedó listo para recoger.
   final DateTime? readyForPickupAt;
@@ -232,6 +247,7 @@ class OrderLine {
     this._listUnitPriceCents,
     this._lineTotalCents,
     this.isGift = false,
+    this.fromReward = false,
     this.promotions = const [],
   });
 
@@ -259,6 +275,7 @@ class OrderLine {
           _ => null,
         },
         isGift: map['isGift'] == true,
+        fromReward: map['fromReward'] == true,
         promotions: switch (map['promotions']) {
           final List<Object?> list => [
             for (final item in list)
@@ -288,5 +305,8 @@ class OrderLine {
   int get lineTotalCents => _lineTotalCents ?? unitPriceCents * quantity;
 
   final bool isGift;
+
+  /// Un regalo que puso un vale de recompensas (producto gratis).
+  final bool fromReward;
   final List<AppliedPromotion> promotions;
 }

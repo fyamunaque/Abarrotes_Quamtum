@@ -27,6 +27,9 @@ class RewardLedger {
   /// Cuántas veces se prueba otro código si el elegido ya existe.
   static const _codeAttempts = 10;
 
+  /// La hora del libro, en UTC: la misma para los canjes y los vales.
+  DateTime now() => _now().toUtc();
+
   /// La configuración. Si todavía no se guardó ninguna, la de por defecto
   /// ([defaultRewardSettings]), sin escribirla.
   Future<RewardSettings> settings(
@@ -88,6 +91,7 @@ class RewardLedger {
     String? idempotencyKey,
     UuidValue? ruleId,
     UuidValue? orderId,
+    UuidValue? voucherId,
     String? staffEmail,
     String? reason,
   }) async {
@@ -116,6 +120,7 @@ class RewardLedger {
         kind: kind,
         ruleId: ruleId,
         orderId: orderId,
+        voucherId: voucherId,
         staffEmail: staffEmail,
         reason: reason,
         idempotencyKey: idempotencyKey,

@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../cart/cart.dart';
 import '../../cart/cart_provider.dart';
 import '../../cart/cart_quote_provider.dart';
+import '../../cart/cart_voucher_provider.dart';
 import '../../cart/checkout_provider.dart';
 import '../../common/money.dart';
 import '../../orders/fulfillment.dart';
 import '../../orders/order.dart';
+import '../../orders/quote.dart';
 import '../../rewards/rewards_providers.dart';
 import '../../router/routes.dart';
 import '../../session/session.dart';
@@ -30,6 +32,7 @@ import '../shared/verify_email_notice.dart';
 import '../shared/vip_tag.dart';
 import '../../theme/palette.dart';
 import 'cart_ticket.dart';
+import 'voucher_picker.dart';
 
 /// El carrito: cambiar cantidades, quitar productos, ver el total y hacer el
 /// pedido. El total sale de la cotización del servidor ([cartQuoteProvider],
@@ -60,10 +63,54 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   final _address = TextEditingController();
   bool _prefilled = false;
 
+  /// El nombre del vale elegido, de la última cotización que lo aplicó.
+  String? _voucherName;
+
   @override
   void initState() {
     super.initState();
     _prefill(ref.read(sessionProvider));
+    ref.listenManual(
+      cartQuoteProvider,
+      (_, quoted) => _dropUnusableVoucher(quoted),
+      fireImmediately: true,
+    );
+  }
+
+  /// Si la cotización del carrito de ahora no pudo aplicar el vale elegido
+  /// (p. ej. ya no llega a la compra mínima), lo quita, con un aviso: así no
+  /// se vuelve a aplicar solo si el carrito cambia otra vez.
+  void _dropUnusableVoucher(AsyncValue<Quote?> quoted) {
+    if (quoted.isLoading || quoted.hasError) return;
+    final chosen = ref.read(cartVoucherProvider);
+    final quote = quoteFor(
+      ref.read(cartProvider),
+      quoted.value,
+      owner: quoteOwner(ref.read(sessionProvider)),
+    );
+    if (chosen == null || quote == null) return;
+    if (quote.voucher case final applied?) {
+      // Para nombrarlo si después deja de servir (ya no viene en la lista).
+      if (applied.id == chosen) _voucherName = applied.name;
+      return;
+    }
+    final name = _voucherName;
+    // Fuera del armado de la pantalla: cambiar el vale la vuelve a armar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(cartVoucherProvider) != chosen) return;
+      ref.read(cartVoucherProvider.notifier).choose(null);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              name == null
+                  ? 'Quitamos tu vale: ya no sirve para este carrito.'
+                  : 'Quitamos el vale "$name": ya no sirve para este carrito.',
+            ),
+          ),
+        );
+    });
   }
 
   /// Propone la dirección del perfil una vez, apenas se sabe la cuenta (al
@@ -127,7 +174,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                 key: ValueKey(line.product.id),
               ),
             for (final gift in quote?.gifts ?? const <OrderLine>[])
-              _GiftLine(gift),
+              _GiftLine(
+                gift,
+                voucherName: gift.fromReward ? quote?.voucher?.name : null,
+              ),
           ],
         ),
         const SizedBox(height: 8),
@@ -147,6 +197,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             label: const Text('¿Tienes un código?'),
           ),
         ),
+        // Los vales de recompensas que sirven para este carrito.
+        VoucherButton(quote: quote),
       ],
     );
     final summary = Column(
@@ -154,8 +206,10 @@ class _CartScreenState extends ConsumerState<CartScreen> {
       children: [
         CartTicket(
           subtotalCents: quote?.subtotalCents ?? cart.totalCents,
-          discountCents: quote?.discountCents ?? 0,
+          discountCents: quote?.promotionDiscountCents ?? 0,
           totalCents: totalCents,
+          voucherName: quote?.voucher?.name,
+          voucherDiscountCents: quote?.voucherDiscountCents ?? 0,
         ),
         if (quote?.pointsEstimate case final points? when points > 0)
           _PointsNote(points),
@@ -304,11 +358,13 @@ class _CartLineTile extends ConsumerWidget {
   }
 }
 
-/// Un regalo de la cotización: "1 × Sal 1 kg" y "Regalo".
+/// Un regalo de la cotización: "1 × Sal 1 kg" y "Regalo". El de un vale
+/// dice de cuál ([voucherName]).
 class _GiftLine extends StatelessWidget {
-  const _GiftLine(this.gift);
+  const _GiftLine(this.gift, {this.voucherName});
 
   final OrderLine gift;
+  final String? voucherName;
 
   @override
   Widget build(BuildContext context) {
@@ -327,9 +383,21 @@ class _GiftLine extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              '${gift.quantity} × ${gift.name}',
-              style: theme.textTheme.titleSmall,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${gift.quantity} × ${gift.name}',
+                  style: theme.textTheme.titleSmall,
+                ),
+                if (voucherName case final name?)
+                  Text(
+                    'De tu vale: $name',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: context.palette.inkMuted,
+                    ),
+                  ),
+              ],
             ),
           ),
           const SizedBox(width: 8),

@@ -276,7 +276,8 @@ class AdminRewardCustomer {
   final DateTime? expiresAt;
 }
 
-/// Un cliente en el panel: su saldo, su código y sus últimos movimientos.
+/// Un cliente en el panel: su saldo, su código, sus últimos movimientos y
+/// sus últimos vales.
 class AdminRewardCustomerDetail extends AdminRewardCustomer {
   const AdminRewardCustomerDetail({
     required super.userId,
@@ -286,6 +287,7 @@ class AdminRewardCustomerDetail extends AdminRewardCustomer {
     required this.referralCode,
     required this.entries,
     super.expiresAt,
+    this.vouchers = const [],
   });
 
   /// Lanza [FormatException] si [json] no tiene esa forma.
@@ -304,6 +306,13 @@ class AdminRewardCustomerDetail extends AdminRewardCustomer {
           expiresAt: customer.expiresAt,
           referralCode: code,
           entries: [for (final entry in entries) RewardEntry.fromJson(entry)],
+          vouchers: switch (json['vouchers']) {
+            final List<Object?> vouchers => [
+              for (final voucher in vouchers)
+                AdminRewardVoucher.fromJson(voucher),
+            ],
+            _ => const [],
+          },
         ),
       _ => throw FormatException('No es un cliente con su historial', json),
     };
@@ -311,12 +320,243 @@ class AdminRewardCustomerDetail extends AdminRewardCustomer {
 
   final String referralCode;
   final List<RewardEntry> entries;
+  final List<AdminRewardVoucher> vouchers;
 }
 
-/// Lo del mes de la tienda: dado, canjeado, vencido y el neto de los ajustes.
+/// Lo del mes de la tienda (dado, canjeado, vencido, el neto de los ajustes
+/// y lo devuelto), los vales disponibles hoy y los premios más canjeados.
 typedef AdminRewardSummary = ({
   int earned,
   int redeemed,
   int expired,
   int adjusted,
+  int refunded,
+  int availableVouchers,
+  List<AdminTopItem> topItems,
 });
+
+/// Un premio del catálogo, como lo lee y lo manda el panel
+/// (`/rewards/items`). Cada tipo usa sus campos (ver [toBody]); las fechas
+/// son días de la tienda (`2026-12-01`) y los montos, céntimos.
+class AdminRewardItem {
+  const AdminRewardItem({
+    required this.name,
+    required this.type,
+    required this.pointsCost,
+    required this.voucherValidityDays,
+    this.id,
+    this.description,
+    this.imageUrl,
+    this.active = true,
+    this.startDate,
+    this.endDate,
+    this.amountCents,
+    this.percent,
+    this.maxDiscountCents,
+    this.minPurchaseCents,
+    this.productId,
+    this.productName,
+    this.quantity,
+    this.stock,
+    this.perCustomerLimit,
+    this.vipOnly = false,
+    this.redeemed = 0,
+  });
+
+  /// Lanza [FormatException] si [json] no tiene esa forma.
+  factory AdminRewardItem.fromJson(Object? json) => switch (json) {
+    {
+          'id': final String id,
+          'name': final String name,
+          'pointsCost': final int pointsCost,
+          'voucherValidityDays': final int days,
+        } &&
+        final Map<String, Object?> map =>
+      AdminRewardItem(
+        id: id,
+        name: name,
+        type: RewardItemType.fromName(map['type']),
+        pointsCost: pointsCost,
+        voucherValidityDays: days,
+        description: map['description'] as String?,
+        imageUrl: map['imageUrl'] as String?,
+        active: map['active'] != false,
+        startDate: map['startDate'] as String?,
+        endDate: map['endDate'] as String?,
+        amountCents: _cents(map['amount']),
+        percent: map['percent'] as int?,
+        maxDiscountCents: _cents(map['maxDiscount']),
+        minPurchaseCents: _cents(map['minPurchase']),
+        productId: map['productId'] as String?,
+        productName: map['productName'] as String?,
+        quantity: map['quantity'] as int?,
+        stock: map['stock'] as int?,
+        perCustomerLimit: map['perCustomerLimit'] as int?,
+        vipOnly: map['vipOnly'] == true,
+        redeemed: map['redeemed'] as int? ?? 0,
+      ),
+    _ => throw FormatException('No es un premio', json),
+  };
+
+  final String? id;
+  final String name;
+  final RewardItemType type;
+  final int pointsCost;
+  final int voucherValidityDays;
+  final String? description;
+
+  /// Una URL externa o la ruta de la foto subida (`/images/rewards/…`).
+  final String? imageUrl;
+  final bool active;
+  final String? startDate;
+  final String? endDate;
+  final int? amountCents;
+  final int? percent;
+  final int? maxDiscountCents;
+  final int? minPurchaseCents;
+  final String? productId;
+  final String? productName;
+  final int? quantity;
+  final int? stock;
+  final int? perCustomerLimit;
+  final bool vipOnly;
+
+  /// Cuántos vales se dieron (sin los anulados).
+  final int redeemed;
+
+  /// El body de `POST` (con [creating], también `type`) y `PATCH`: los
+  /// campos comunes y los de su tipo, los montos en soles. En un PATCH, un
+  /// campo opcional en null se borra.
+  Map<String, Object?> toBody({required bool creating}) {
+    num? amount(int? cents) => cents == null ? null : cents / 100;
+    return {
+      'name': name,
+      if (creating) 'type': type.name,
+      'description': description,
+      'imageUrl': imageUrl,
+      'pointsCost': pointsCost,
+      'active': active,
+      'startDate': startDate,
+      'endDate': endDate,
+      'stock': stock,
+      'perCustomerLimit': perCustomerLimit,
+      'vipOnly': vipOnly,
+      'voucherValidityDays': voucherValidityDays,
+      ...switch (type) {
+        RewardItemType.discountFixed => {
+          'amount': amount(amountCents),
+          'minPurchase': amount(minPurchaseCents),
+        },
+        RewardItemType.discountPercent => {
+          'percent': percent,
+          'maxDiscount': amount(maxDiscountCents),
+          'minPurchase': amount(minPurchaseCents),
+        },
+        RewardItemType.freeProduct => {
+          'productId': productId,
+          'quantity': quantity,
+        },
+        RewardItemType.inStorePrize => const <String, Object?>{},
+      },
+    };
+  }
+}
+
+/// Un vale, para el panel: el premio, su estado y, si se cargó, el
+/// cliente; con quién lo entregó o por qué se anuló.
+class AdminRewardVoucher {
+  const AdminRewardVoucher({
+    required this.id,
+    required this.code,
+    required this.name,
+    required this.type,
+    required this.status,
+    required this.pointsSpent,
+    required this.expiresAt,
+    this.usedAt,
+    this.orderId,
+    this.deliveredByEmail,
+    this.cancelReason,
+    this.customerName,
+    this.customerEmail,
+  });
+
+  /// Lanza [FormatException] si [json] no tiene esa forma.
+  factory AdminRewardVoucher.fromJson(Object? json) => switch (json) {
+    {
+          'id': final String id,
+          'code': final String code,
+          'name': final String name,
+          'pointsSpent': final int pointsSpent,
+          'expiresAt': final String expiresAt,
+        } &&
+        final Map<String, Object?> map =>
+      AdminRewardVoucher(
+        id: id,
+        code: code,
+        name: name,
+        type: RewardItemType.fromName(map['type']),
+        status: RewardVoucherStatus.fromName(map['status']),
+        pointsSpent: pointsSpent,
+        expiresAt: DateTime.parse(expiresAt),
+        usedAt: switch (map['usedAt']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
+        orderId: map['orderId'] as String?,
+        deliveredByEmail: map['deliveredByEmail'] as String?,
+        cancelReason: map['cancelReason'] as String?,
+        customerName: switch (map['customer']) {
+          {'name': final String name} => name,
+          _ => null,
+        },
+        customerEmail: switch (map['customer']) {
+          {'email': final String email} => email,
+          _ => null,
+        },
+      ),
+    _ => throw FormatException('No es un vale', json),
+  };
+
+  final String id;
+  final String code;
+  final String name;
+  final RewardItemType type;
+  final RewardVoucherStatus status;
+  final int pointsSpent;
+  final DateTime expiresAt;
+  final DateTime? usedAt;
+  final String? orderId;
+  final String? deliveredByEmail;
+  final String? cancelReason;
+  final String? customerName;
+  final String? customerEmail;
+
+  /// Si se puede entregar en la tienda: un premio en tienda disponible.
+  bool get deliverable =>
+      type == RewardItemType.inStorePrize &&
+      status == RewardVoucherStatus.available;
+
+  /// El mismo vale con otro estado (al entregarlo o anularlo).
+  AdminRewardVoucher withStatus(RewardVoucherStatus status) =>
+      AdminRewardVoucher(
+        id: id,
+        code: code,
+        name: name,
+        type: type,
+        status: status,
+        pointsSpent: pointsSpent,
+        expiresAt: expiresAt,
+        usedAt: usedAt,
+        orderId: orderId,
+        deliveredByEmail: deliveredByEmail,
+        cancelReason: cancelReason,
+        customerName: customerName,
+        customerEmail: customerEmail,
+      );
+}
+
+/// Un premio entre los más canjeados.
+typedef AdminTopItem = ({String id, String name, int redeemed});
+
+int? _cents(Object? amount) => amount is String ? parseCents(amount) : null;

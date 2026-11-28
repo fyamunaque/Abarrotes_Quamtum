@@ -5,13 +5,16 @@ import '../../rewards/rewards_providers.dart';
 import '../../theme/palette.dart';
 import '../shared/brand.dart';
 import '../shared/error_message.dart';
+import 'my_vouchers.dart';
 import 'referral_card.dart';
+import 'reward_catalog.dart';
 import 'reward_entries_list.dart';
 import 'rewards_balance_card.dart';
 
 /// "Mis recompensas" (`/recompensas`, con cuenta): el saldo y cuándo vence,
-/// el código para invitar (y el de quien invitó, mientras se pueda) y el
-/// historial. Con las recompensas apagadas, lo dice.
+/// los premios para canjear, "Mis vales", el historial y el código para
+/// invitar (y el de quien invitó, mientras se pueda). Con las recompensas
+/// apagadas, lo dice.
 class MyRewardsScreen extends ConsumerWidget {
   const MyRewardsScreen({super.key});
 
@@ -27,6 +30,8 @@ class MyRewardsScreen extends ConsumerWidget {
       onRefresh: () async {
         ref
           ..invalidate(rewardsMeProvider)
+          ..invalidate(rewardCatalogProvider)
+          ..invalidate(myVouchersProvider)
           ..invalidate(rewardEntriesProvider);
         await ref.read(rewardsMeProvider.future);
       },
@@ -38,11 +43,19 @@ class MyRewardsScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             RewardsBalanceCard(value),
             const SizedBox(height: 32),
-            ReferralCard(value),
+            Text('Premios', style: text.titleLarge),
+            const SizedBox(height: 12),
+            RewardCatalog(pointsName: value.pointsName),
+            const SizedBox(height: 32),
+            Text('Mis vales', style: text.titleLarge),
+            const SizedBox(height: 12),
+            const MyVouchers(),
             const SizedBox(height: 32),
             Text('Tu historial', style: text.titleLarge),
             const SizedBox(height: 12),
             const RewardEntriesList(),
+            const SizedBox(height: 32),
+            ReferralCard(value),
           ],
         ),
         AsyncData() => Text(

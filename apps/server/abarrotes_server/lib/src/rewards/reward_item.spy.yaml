@@ -1,0 +1,40 @@
+### Un premio del catálogo: lo que se canjea con puntos. Cada tipo usa sus
+### campos (ver RewardItemType); las fechas son días de la tienda
+### (America/Lima), como las reglas: [inicio 00:00, día siguiente al fin 00:00).
+class: RewardItem
+table: reward_items
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  ### Hasta 60 caracteres.
+  name: String
+  ### Hasta 200 caracteres.
+  description: String?
+  ### La foto, subida con `PUT /rewards/items/:id/image`
+  ### (`/images/rewards/<id>/<archivo>.jpg`) o una URL.
+  imageUrl: String?
+  type: RewardItemType
+  ### De 1 a 1 000 000.
+  pointsCost: int
+  active: bool, default=true
+  startDate: DateTime?
+  endDate: DateTime?
+  ### discountFixed: cuánto descuenta, en céntimos.
+  amountCents: int?
+  ### discountPercent: de 1 a 100, y el tope opcional en céntimos.
+  percent: int?
+  maxDiscountCents: int?
+  ### Los descuentos: la compra mínima opcional (después de las promociones).
+  minPurchaseCents: int?
+  ### freeProduct: qué producto y cuántos (de 1 a 20).
+  product: Product?, relation(optional, onDelete=Restrict, onUpdate=Cascade)
+  quantity: int?
+  ### Cuántos vales quedan por dar; sin valor, sin límite.
+  stock: int?
+  ### Cuántos vales de este premio puede tener un cliente (sin contar los
+  ### anulados); sin valor, sin límite.
+  perCustomerLimit: int?
+  ### Solo para clientes VIP activos.
+  vipOnly: bool, default=false
+  ### Días de vigencia del vale desde el canje (de 1 a 365).
+  voucherValidityDays: int
+  createdAt: DateTime, default=now

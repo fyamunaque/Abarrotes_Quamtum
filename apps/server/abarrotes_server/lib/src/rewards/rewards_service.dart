@@ -5,6 +5,7 @@ import '../common/http_json.dart';
 import '../common/pagination.dart';
 import '../generated/protocol.dart';
 import 'reward_ledger.dart';
+import 'reward_redemptions.dart';
 import 'rewards_account_events.dart';
 import 'vip_status.dart';
 
@@ -25,6 +26,25 @@ class RewardsService {
 
   final RewardLedger _ledger;
   final VipStatus _vips;
+  late final _redemptions = RewardRedemptions(ledger: _ledger, vips: _vips);
+
+  /// Los premios que [user] puede canjear hoy, con lo que le falta.
+  Future<List<CatalogItem>> catalog(Session session, User user) =>
+      _redemptions.catalog(session, user);
+
+  /// Canjea el premio [itemId] para [user] y devuelve el vale.
+  Future<RewardVoucher> redeem(
+    Session session,
+    User user,
+    UuidValue itemId,
+  ) => _redemptions.redeem(session, user, itemId);
+
+  /// Los vales de [user] (con [status], solo esos).
+  Future<List<RewardVoucher>> vouchers(
+    Session session,
+    User user, {
+    RewardVoucherStatus? status,
+  }) => _redemptions.vouchers(session, user, status: status);
 
   /// Las recompensas de [user]. Si ya tiene celular y DNI, le da el hito de
   /// cuenta completa (las cuentas completas antes del módulo lo reciben aquí).

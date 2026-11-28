@@ -9,6 +9,7 @@ import '../session/session.dart';
 import '../session/session_provider.dart';
 import 'cart.dart';
 import 'cart_provider.dart';
+import 'cart_voucher_provider.dart';
 
 /// Cómo se cobraría el carrito hoy, con las promociones de quien mira: la
 /// pide al servidor [CartQuoteNotifier.debounce] después del último cambio
@@ -35,6 +36,8 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
         },
       ),
     );
+    // El vale elegido, solo con cuenta.
+    final voucherId = signedIn == null ? null : ref.watch(cartVoucherProvider);
     if (cart.isEmpty) return null;
 
     // Si el carrito cambia antes, esta vuelta se descarta y el timer se
@@ -58,7 +61,7 @@ class CartQuoteNotifier extends AsyncNotifier<Quote?> {
     ];
     final quote = await ref
         .read(orderRepositoryProvider)
-        .quote(requested, idToken: token);
+        .quote(requested, idToken: token, voucherId: voucherId);
     return quote.forRequest(requested, owner: signedIn?.$1);
   }
 }

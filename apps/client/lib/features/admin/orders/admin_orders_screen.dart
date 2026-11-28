@@ -466,6 +466,16 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
         ],
         const Divider(height: 32),
         OrderLines(order: order.order),
+        if (order.order.rewardVoucherName case final voucher?) ...[
+          const SizedBox(height: 12),
+          Text(
+            order.order.rewardDiscountCents > 0
+                ? 'Usó el vale $voucher '
+                      '(−${formatSoles(order.order.rewardDiscountCents)})'
+                : 'Usó el vale $voucher',
+            style: muted,
+          ),
+        ],
         if (order.order.pointsEarned case final points? when points > 0) ...[
           const SizedBox(height: 12),
           Text('Dio $points puntos de recompensas', style: muted),

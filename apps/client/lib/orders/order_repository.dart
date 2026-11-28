@@ -24,18 +24,25 @@ typedef QuoteLineRequest = ({String productId, int quantity});
 abstract interface class OrderRepository {
   /// Crea el pedido (`POST /orders`); queda pendiente de confirmación. A
   /// domicilio lleva [deliveryAddress]; con recojo en tienda, no (el
-  /// servidor le genera su código).
+  /// servidor le genera su código). Con [voucherId], un vale de recompensas
+  /// de la cuenta (400 con el porqué si no sirve).
   Future<Order> place(
     String idToken, {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
     String? deliveryAddress,
     required List<OrderLineRequest> lines,
+    String? voucherId,
   });
 
   /// Cómo se cobraría [lines] hoy (`POST /orders/quote`), sin guardar
   /// nada. Con [idToken], con las promociones de esa cuenta (p. ej. las
-  /// VIP); sin él, las de todos.
-  Future<Quote> quote(List<QuoteLineRequest> lines, {String? idToken});
+  /// VIP) y sus vales; con [voucherId], aplica ese vale. Sin él, las de
+  /// todos.
+  Future<Quote> quote(
+    List<QuoteLineRequest> lines, {
+    String? idToken,
+    String? voucherId,
+  });
 
   /// Una página de los pedidos propios, los más recientes primero, con la
   /// búsqueda y los filtros de [filter].

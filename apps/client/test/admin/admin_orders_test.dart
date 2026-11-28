@@ -278,6 +278,24 @@ void main() {
     expect(find.text('Dio 20 puntos de recompensas'), findsOneWidget);
   });
 
+  testWidgets('el detalle del pedido muestra el vale', (tester) async {
+    repository.orders[0] = adminOrder(
+      'o-1',
+      OrderStatus.confirmed,
+      customer: 'Ana Quispe',
+      number: 1024,
+      rewardVoucherName: 'S/ 10 menos',
+      rewardDiscountCents: 1000,
+    );
+    await pumpOrders(tester);
+    await open(tester, 'Ana Quispe');
+
+    expect(
+      find.text('Usó el vale S/ 10 menos (−${formatSoles(1000)})'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('el stepper avanza el pedido paso a paso', (tester) async {
     await pumpOrders(tester);
     await open(tester, 'Ana Quispe');

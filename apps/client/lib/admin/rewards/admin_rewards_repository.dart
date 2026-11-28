@@ -32,6 +32,30 @@ abstract interface class AdminRewardsRepository {
     required String reason,
   });
   Future<AdminRewardSummary> summary();
+
+  /// El catálogo, los más nuevos primero, con los vales dados de cada uno.
+  Future<List<AdminRewardItem>> items();
+
+  /// Crea un premio (la foto subida va después, con [uploadItemImage]).
+  Future<AdminRewardItem> createItem(AdminRewardItem item);
+  Future<AdminRewardItem> updateItem(AdminRewardItem item);
+  Future<AdminRewardItem> uploadItemImage(
+    String id,
+    List<int> bytes, {
+    required String contentType,
+  });
+  Future<AdminRewardItem> removeItemImage(String id);
+
+  /// El vale con [code] (escrito como sea), con su cliente; 404 si no
+  /// existe. Pide `rewards.deliver`.
+  Future<AdminRewardVoucher> voucherByCode(String code);
+
+  /// Entrega en la tienda el premio del vale [id] (`rewards.deliver`).
+  Future<AdminRewardVoucher> deliverVoucher(String id);
+
+  /// Anula el vale [id] con [reason]: sus puntos vuelven
+  /// (`rewards.manage`).
+  Future<AdminRewardVoucher> cancelVoucher(String id, {required String reason});
 }
 
 /// [AdminRewardsRepository] contra `/rewards/*` de apps/server.
@@ -147,19 +171,128 @@ class HttpAdminRewardsRepository implements AdminRewardsRepository {
     return decodeResponse(
       () => switch (json) {
         {
-          'earned': final int earned,
-          'redeemed': final int redeemed,
-          'expired': final int expired,
-          'adjusted': final int adjusted,
-        } =>
+              'earned': final int earned,
+              'redeemed': final int redeemed,
+              'expired': final int expired,
+              'adjusted': final int adjusted,
+            } &&
+            final Map<String, Object?> map =>
           (
             earned: earned,
             redeemed: redeemed,
             expired: expired,
             adjusted: adjusted,
+            refunded: map['refunded'] as int? ?? 0,
+            availableVouchers: map['availableVouchers'] as int? ?? 0,
+            topItems: switch (map['topItems']) {
+              final List<Object?> items => [
+                for (final item in items)
+                  switch (item) {
+                    {
+                      'id': final String id,
+                      'name': final String name,
+                      'redeemed': final int redeemed,
+                    } =>
+                      (id: id, name: name, redeemed: redeemed),
+                    _ => throw FormatException('No es un premio', item),
+                  },
+              ],
+              _ => const <AdminTopItem>[],
+            },
           ),
         _ => throw FormatException('No es el resumen de recompensas', json),
       },
     );
+  }
+
+  @override
+  Future<List<AdminRewardItem>> items() async {
+    final json = await _api.get(
+      '/rewards/items',
+      fallback: 'No se pudo cargar el catálogo.',
+    );
+    return decodeResponse(
+      () => [
+        for (final item in json as List<Object?>)
+          AdminRewardItem.fromJson(item),
+      ],
+    );
+  }
+
+  @override
+  Future<AdminRewardItem> createItem(AdminRewardItem item) async {
+    final json = await _api.post(
+      '/rewards/items',
+      item.toBody(creating: true),
+      fallback: 'No se pudo crear el premio.',
+    );
+    return decodeResponse(() => AdminRewardItem.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardItem> updateItem(AdminRewardItem item) async {
+    final json = await _api.patch(
+      '/rewards/items/${Uri.encodeComponent(item.id!)}',
+      item.toBody(creating: false),
+      fallback: 'No se pudo guardar el premio.',
+    );
+    return decodeResponse(() => AdminRewardItem.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardItem> uploadItemImage(
+    String id,
+    List<int> bytes, {
+    required String contentType,
+  }) async {
+    final json = await _api.putBytes(
+      '/rewards/items/${Uri.encodeComponent(id)}/image',
+      bytes,
+      contentType: contentType,
+      fallback: 'No se pudo subir la foto.',
+    );
+    return decodeResponse(() => AdminRewardItem.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardItem> removeItemImage(String id) async {
+    final json = await _api.delete(
+      '/rewards/items/${Uri.encodeComponent(id)}/image',
+      fallback: 'No se pudo quitar la foto.',
+    );
+    return decodeResponse(() => AdminRewardItem.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardVoucher> voucherByCode(String code) async {
+    final normalized = code.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    final json = await _api.get(
+      '/rewards/vouchers/by-code/${Uri.encodeComponent(normalized)}',
+      fallback: 'No se pudo buscar el vale.',
+    );
+    return decodeResponse(() => AdminRewardVoucher.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardVoucher> deliverVoucher(String id) async {
+    final json = await _api.post(
+      '/rewards/vouchers/${Uri.encodeComponent(id)}/deliver',
+      null,
+      fallback: 'No se pudo entregar el premio.',
+    );
+    return decodeResponse(() => AdminRewardVoucher.fromJson(json));
+  }
+
+  @override
+  Future<AdminRewardVoucher> cancelVoucher(
+    String id, {
+    required String reason,
+  }) async {
+    final json = await _api.post(
+      '/rewards/vouchers/${Uri.encodeComponent(id)}/cancel',
+      {'reason': reason},
+      fallback: 'No se pudo anular el vale.',
+    );
+    return decodeResponse(() => AdminRewardVoucher.fromJson(json));
   }
 }

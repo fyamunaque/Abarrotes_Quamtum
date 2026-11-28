@@ -40,7 +40,38 @@ class RewardsMeNotifier extends AsyncNotifier<RewardsMe?> {
     state = AsyncData(me);
     return me;
   }
+
+  /// Canjea el premio [itemId] y devuelve el vale. Ya canjeado, se vuelven
+  /// a pedir el saldo, el catálogo (lo que falta para cada premio), los
+  /// vales y el historial. Si falla, `ApiFailure` con el motivo ("No te
+  /// alcanzan los puntos: te faltan 70") y todo queda igual.
+  Future<RewardVoucher> redeem(String itemId) async {
+    final repository = ref.read(rewardsRepositoryProvider);
+    final voucher = await repository.redeem(itemId);
+    ref
+      ..invalidate(rewardCatalogProvider)
+      ..invalidate(myVouchersProvider)
+      ..invalidate(rewardEntriesProvider);
+    state = AsyncData(await repository.me());
+    return voucher;
+  }
 }
+
+/// Los premios que la cuenta abierta puede ver hoy; sin cuenta, ninguno.
+final rewardCatalogProvider =
+    FutureProvider.autoDispose<List<RewardCatalogItem>>((ref) async {
+      if (ref.watch(sessionProvider) is! SignedIn) return const [];
+      return ref.read(rewardsRepositoryProvider).catalog();
+    });
+
+/// Los vales de la cuenta abierta (los disponibles primero); sin cuenta,
+/// ninguno.
+final myVouchersProvider = FutureProvider.autoDispose<List<RewardVoucher>>((
+  ref,
+) async {
+  if (ref.watch(sessionProvider) is! SignedIn) return const [];
+  return ref.read(rewardsRepositoryProvider).vouchers();
+});
 
 /// El historial de puntos de la cuenta abierta, de a 20, con "Ver más".
 final rewardEntriesProvider =

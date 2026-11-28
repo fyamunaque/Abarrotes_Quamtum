@@ -15,6 +15,7 @@ import 'package:abarrotes_server/src/generated/protocol.dart' as _i1p9jj0z;
 import 'package:serverpod/serverpod.dart' as _is;
 import '../rewards/reward_entry_kind.dart' as _iobmm58r;
 import '../rewards/reward_rule.dart' as _ix3vyrf7;
+import '../rewards/reward_voucher.dart' as _i41h216e;
 import '../users/user.dart' as _iqzoui01;
 
 /// Un movimiento del libro de puntos: el saldo de la cuenta es la suma de
@@ -32,6 +33,8 @@ abstract class RewardPointEntry
     this.ruleId,
     this.rule,
     this.orderId,
+    this.voucherId,
+    this.voucher,
     this.staffEmail,
     this.reason,
     this.idempotencyKey,
@@ -47,6 +50,8 @@ abstract class RewardPointEntry
     _is.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _is.UuidValue? orderId,
+    _is.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -79,6 +84,14 @@ abstract class RewardPointEntry
       orderId: jsonSerialization['orderId'] == null
           ? null
           : _is.UuidValueJsonExtension.fromJson(jsonSerialization['orderId']),
+      voucherId: jsonSerialization['voucherId'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(jsonSerialization['voucherId']),
+      voucher: jsonSerialization['voucher'] == null
+          ? null
+          : _i1p9jj0z.Protocol().deserialize<_i41h216e.RewardVoucher>(
+              jsonSerialization['voucher'],
+            ),
       staffEmail: jsonSerialization['staffEmail'] as String?,
       reason: jsonSerialization['reason'] as String?,
       idempotencyKey: jsonSerialization['idempotencyKey'] as String?,
@@ -113,6 +126,11 @@ abstract class RewardPointEntry
   /// recompensas).
   _is.UuidValue? orderId;
 
+  _is.UuidValue? voucherId;
+
+  /// El vale de un canje o de una devolución.
+  _i41h216e.RewardVoucher? voucher;
+
   /// Quién hizo el ajuste.
   String? staffEmail;
 
@@ -138,6 +156,8 @@ abstract class RewardPointEntry
     _is.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _is.UuidValue? orderId,
+    _is.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -155,6 +175,8 @@ abstract class RewardPointEntry
       if (ruleId != null) 'ruleId': ruleId?.toJson(),
       if (rule != null) 'rule': rule?.toJson(),
       if (orderId != null) 'orderId': orderId?.toJson(),
+      if (voucherId != null) 'voucherId': voucherId?.toJson(),
+      if (voucher != null) 'voucher': voucher?.toJson(),
       if (staffEmail != null) 'staffEmail': staffEmail,
       if (reason != null) 'reason': reason,
       if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
@@ -174,6 +196,8 @@ abstract class RewardPointEntry
       if (ruleId != null) 'ruleId': ruleId?.toJson(),
       if (rule != null) 'rule': rule?.toJsonForProtocol(),
       if (orderId != null) 'orderId': orderId?.toJson(),
+      if (voucherId != null) 'voucherId': voucherId?.toJson(),
+      if (voucher != null) 'voucher': voucher?.toJsonForProtocol(),
       if (staffEmail != null) 'staffEmail': staffEmail,
       if (reason != null) 'reason': reason,
       if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
@@ -184,10 +208,12 @@ abstract class RewardPointEntry
   static RewardPointEntryInclude include({
     _iqzoui01.UserInclude? user,
     _ix3vyrf7.RewardRuleInclude? rule,
+    _i41h216e.RewardVoucherInclude? voucher,
   }) {
     return RewardPointEntryInclude._(
       user: user,
       rule: rule,
+      voucher: voucher,
     );
   }
 
@@ -227,6 +253,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
     _is.UuidValue? ruleId,
     _ix3vyrf7.RewardRule? rule,
     _is.UuidValue? orderId,
+    _is.UuidValue? voucherId,
+    _i41h216e.RewardVoucher? voucher,
     String? staffEmail,
     String? reason,
     String? idempotencyKey,
@@ -240,6 +268,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
          ruleId: ruleId,
          rule: rule,
          orderId: orderId,
+         voucherId: voucherId,
+         voucher: voucher,
          staffEmail: staffEmail,
          reason: reason,
          idempotencyKey: idempotencyKey,
@@ -259,6 +289,8 @@ class _RewardPointEntryImpl extends RewardPointEntry {
     Object? ruleId = _Undefined,
     Object? rule = _Undefined,
     Object? orderId = _Undefined,
+    Object? voucherId = _Undefined,
+    Object? voucher = _Undefined,
     Object? staffEmail = _Undefined,
     Object? reason = _Undefined,
     Object? idempotencyKey = _Undefined,
@@ -273,6 +305,10 @@ class _RewardPointEntryImpl extends RewardPointEntry {
       ruleId: ruleId is _is.UuidValue? ? ruleId : this.ruleId,
       rule: rule is _ix3vyrf7.RewardRule? ? rule : this.rule?.copyWith(),
       orderId: orderId is _is.UuidValue? ? orderId : this.orderId,
+      voucherId: voucherId is _is.UuidValue? ? voucherId : this.voucherId,
+      voucher: voucher is _i41h216e.RewardVoucher?
+          ? voucher
+          : this.voucher?.copyWith(),
       staffEmail: staffEmail is String? ? staffEmail : this.staffEmail,
       reason: reason is String? ? reason : this.reason,
       idempotencyKey: idempotencyKey is String?
@@ -316,6 +352,13 @@ class RewardPointEntryUpdateTable
         table.orderId,
         value,
       );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> voucherId(
+    _is.UuidValue? value,
+  ) => _is.ColumnValue(
+    table.voucherId,
+    value,
+  );
 
   _is.ColumnValue<String, String> staffEmail(String? value) => _is.ColumnValue(
     table.staffEmail,
@@ -365,6 +408,10 @@ class RewardPointEntryTable extends _is.Table<_is.UuidValue?> {
       'orderId',
       this,
     );
+    voucherId = _is.ColumnUuid(
+      'voucherId',
+      this,
+    );
     staffEmail = _is.ColumnString(
       'staffEmail',
       this,
@@ -404,6 +451,11 @@ class RewardPointEntryTable extends _is.Table<_is.UuidValue?> {
   /// recompensas).
   late final _is.ColumnUuid orderId;
 
+  late final _is.ColumnUuid voucherId;
+
+  /// El vale de un canje o de una devolución.
+  _i41h216e.RewardVoucherTable? _voucher;
+
   /// Quién hizo el ajuste.
   late final _is.ColumnString staffEmail;
 
@@ -440,6 +492,19 @@ class RewardPointEntryTable extends _is.Table<_is.UuidValue?> {
     return _rule!;
   }
 
+  _i41h216e.RewardVoucherTable get voucher {
+    if (_voucher != null) return _voucher!;
+    _voucher = _is.createRelationTable(
+      relationFieldName: 'voucher',
+      field: RewardPointEntry.t.voucherId,
+      foreignField: _i41h216e.RewardVoucher.t.id,
+      tableRelation: tableRelation,
+      createTable: (foreignTableRelation) =>
+          _i41h216e.RewardVoucherTable(tableRelation: foreignTableRelation),
+    );
+    return _voucher!;
+  }
+
   @override
   List<_is.Column> get columns => [
     id,
@@ -448,6 +513,7 @@ class RewardPointEntryTable extends _is.Table<_is.UuidValue?> {
     kind,
     ruleId,
     orderId,
+    voucherId,
     staffEmail,
     reason,
     idempotencyKey,
@@ -462,6 +528,9 @@ class RewardPointEntryTable extends _is.Table<_is.UuidValue?> {
     if (relationField == 'rule') {
       return rule;
     }
+    if (relationField == 'voucher') {
+      return voucher;
+    }
     return null;
   }
 }
@@ -470,19 +539,24 @@ class RewardPointEntryInclude extends _is.IncludeObject {
   RewardPointEntryInclude._({
     _iqzoui01.UserInclude? user,
     _ix3vyrf7.RewardRuleInclude? rule,
+    _i41h216e.RewardVoucherInclude? voucher,
   }) {
     _user = user;
     _rule = rule;
+    _voucher = voucher;
   }
 
   _iqzoui01.UserInclude? _user;
 
   _ix3vyrf7.RewardRuleInclude? _rule;
 
+  _i41h216e.RewardVoucherInclude? _voucher;
+
   @override
   Map<String, _is.Include?> get includes => {
     'user': _user,
     'rule': _rule,
+    'voucher': _voucher,
   };
 
   @override
@@ -963,6 +1037,29 @@ class RewardPointEntryAttachRowRepository {
       transaction: transaction,
     );
   }
+
+  /// Creates a relation between the given [RewardPointEntry] and [RewardVoucher]
+  /// by setting the [RewardPointEntry]'s foreign key `voucherId` to refer to the [RewardVoucher].
+  Future<void> voucher(
+    _is.DatabaseSession session,
+    RewardPointEntry rewardPointEntry,
+    _i41h216e.RewardVoucher voucher, {
+    _is.Transaction? transaction,
+  }) async {
+    if (rewardPointEntry.id == null) {
+      throw ArgumentError.notNull('rewardPointEntry.id');
+    }
+    if (voucher.id == null) {
+      throw ArgumentError.notNull('voucher.id');
+    }
+
+    var $rewardPointEntry = rewardPointEntry.copyWith(voucherId: voucher.id);
+    await session.db.updateRow<RewardPointEntry>(
+      $rewardPointEntry,
+      columns: [RewardPointEntry.t.voucherId],
+      transaction: transaction,
+    );
+  }
 }
 
 class RewardPointEntryDetachRowRepository {
@@ -986,6 +1083,28 @@ class RewardPointEntryDetachRowRepository {
     await session.db.updateRow<RewardPointEntry>(
       $rewardPointEntry,
       columns: [RewardPointEntry.t.ruleId],
+      transaction: transaction,
+    );
+  }
+
+  /// Detaches the relation between this [RewardPointEntry] and the [RewardVoucher] set in `voucher`
+  /// by setting the [RewardPointEntry]'s foreign key `voucherId` to `null`.
+  ///
+  /// This removes the association between the two models without deleting
+  /// the related record.
+  Future<void> voucher(
+    _is.DatabaseSession session,
+    RewardPointEntry rewardPointEntry, {
+    _is.Transaction? transaction,
+  }) async {
+    if (rewardPointEntry.id == null) {
+      throw ArgumentError.notNull('rewardPointEntry.id');
+    }
+
+    var $rewardPointEntry = rewardPointEntry.copyWith(voucherId: null);
+    await session.db.updateRow<RewardPointEntry>(
+      $rewardPointEntry,
+      columns: [RewardPointEntry.t.voucherId],
       transaction: transaction,
     );
   }

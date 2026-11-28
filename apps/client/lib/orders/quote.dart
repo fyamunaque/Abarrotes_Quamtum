@@ -4,7 +4,8 @@ import 'order.dart';
 /// Cómo se cobraría el carrito hoy (`POST /orders/quote` en apps/server),
 /// sin guardar nada: cada línea con sus promociones, los regalos en sus
 /// propias líneas (en 0), el subtotal, los descuentos, el total y los avisos
-/// ("Solo quedaba 1 de Sal 1 kg para regalo").
+/// ("Solo quedaba 1 de Sal 1 kg para regalo"). Con cuenta, también los vales
+/// de recompensas que sirven para el carrito y el que se aplicó.
 class Quote {
   const Quote({
     required this.lines,
@@ -15,6 +16,8 @@ class Quote {
     this.requested = const [],
     this.owner,
     this.pointsEstimate = 0,
+    this.vouchers = const [],
+    this.voucher,
   });
 
   /// Lanza [FormatException] si [json] no tiene esa forma.
@@ -39,12 +42,29 @@ class Quote {
           _ => const [],
         },
         pointsEstimate: map['pointsEstimate'] as int? ?? 0,
+        vouchers: switch (map['vouchers']) {
+          final List<Object?> vouchers => [
+            for (final voucher in vouchers) VoucherOffer.fromJson(voucher),
+          ],
+          _ => const [],
+        },
+        voucher: switch (map['voucher']) {
+          {
+            'id': final String id,
+            'name': final String name,
+            'discount': final String discount,
+          } =>
+            (id: id, name: name, discountCents: parseCents(discount)),
+          _ => null,
+        },
       ),
     _ => throw FormatException('No es una cotización', json),
   };
 
   final List<OrderLine> lines;
   final int subtotalCents;
+
+  /// Lo que ahorran las promociones y el vale ([voucher]) juntos.
   final int discountCents;
   final int totalCents;
   final List<String> notices;
@@ -62,6 +82,19 @@ class Quote {
   /// cuenta o con las recompensas apagadas).
   final int pointsEstimate;
 
+  /// Los vales de la cuenta que sirven para este carrito.
+  final List<VoucherOffer> vouchers;
+
+  /// El vale aplicado: su nombre y lo que descuenta (0 si regala un
+  /// producto, que va en las líneas con [OrderLine.fromReward]).
+  final AppliedVoucher? voucher;
+
+  /// Lo que descuenta el vale (va incluido en [discountCents]).
+  int get voucherDiscountCents => voucher?.discountCents ?? 0;
+
+  /// Lo que ahorran solo las promociones.
+  int get promotionDiscountCents => discountCents - voucherDiscountCents;
+
   /// La misma, con lo que se pidió y para quién.
   Quote forRequest(
     List<({String productId, int quantity})> lines, {
@@ -75,6 +108,8 @@ class Quote {
     requested: lines,
     owner: owner,
     pointsEstimate: pointsEstimate,
+    vouchers: vouchers,
+    voucher: voucher,
   );
 
   /// La línea de [productId] que se compra (no un regalo), si está.
@@ -82,9 +117,69 @@ class Quote {
       .where((line) => !line.isGift && line.productId == productId)
       .firstOrNull;
 
-  /// Los regalos.
+  /// Los regalos (de las promociones y del vale).
   List<OrderLine> get gifts => [
     for (final line in lines)
       if (line.isGift) line,
   ];
 }
+
+/// El vale aplicado a una cotización.
+typedef AppliedVoucher = ({String id, String name, int discountCents});
+
+/// Un vale de recompensas que sirve para el carrito (en la cotización):
+/// lo que descuenta o el producto que regala, y cuándo vence.
+class VoucherOffer {
+  const VoucherOffer({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.expiresAt,
+    this.amountCents,
+    this.percent,
+    this.maxDiscountCents,
+    this.minPurchaseCents,
+    this.productId,
+    this.quantity,
+  });
+
+  /// Lanza [FormatException] si [json] no tiene esa forma.
+  factory VoucherOffer.fromJson(Object? json) => switch (json) {
+    {
+          'id': final String id,
+          'name': final String name,
+          'type': final String type,
+          'expiresAt': final String expiresAt,
+        } &&
+        final Map<Object?, Object?> map =>
+      VoucherOffer(
+        id: id,
+        name: name,
+        type: type,
+        expiresAt: DateTime.parse(expiresAt),
+        amountCents: _cents(map['amount']),
+        percent: map['percent'] as int?,
+        maxDiscountCents: _cents(map['maxDiscount']),
+        minPurchaseCents: _cents(map['minPurchase']),
+        productId: map['productId'] as String?,
+        quantity: map['quantity'] as int?,
+      ),
+    _ => throw FormatException('No es un vale', json),
+  };
+
+  final String id;
+  final String name;
+
+  /// Como en el servidor: `discountFixed`, `discountPercent` o
+  /// `freeProduct`.
+  final String type;
+  final DateTime expiresAt;
+  final int? amountCents;
+  final int? percent;
+  final int? maxDiscountCents;
+  final int? minPurchaseCents;
+  final String? productId;
+  final int? quantity;
+}
+
+int? _cents(Object? amount) => amount is String ? parseCents(amount) : null;

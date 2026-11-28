@@ -14,6 +14,7 @@ import '../generated/protocol.dart';
 import '../promotions/promotion_engine.dart';
 import 'orders_service.dart';
 import 'states/order_states.dart';
+import 'voucher_benefits.dart';
 
 /// Rutas de pedidos: crear y ver los propios, para cualquier cuenta; el
 /// listado, con `orders.view`, y los cambios de estado, con
@@ -53,7 +54,12 @@ List<RouteEntry> ordersRoutes(
         }
         final body = InputReader.body(
           await readJsonBody(request),
-          allowed: const {'fulfillmentType', 'deliveryAddress', 'items'},
+          allowed: const {
+            'fulfillmentType',
+            'deliveryAddress',
+            'items',
+            'voucherId',
+          },
         );
         final fulfillmentType =
             body.oneOf(
@@ -99,6 +105,8 @@ List<RouteEntry> ordersRoutes(
               ),
             ),
         ];
+        // Un vale de recompensas del cliente (opcional).
+        final voucherId = body.uuid('voucherId', required: false);
         body.check();
 
         final placed = await orders.create(
@@ -116,6 +124,7 @@ List<RouteEntry> ordersRoutes(
                 shownLineTotalCents: line.shownLineTotal,
               ),
           ],
+          voucherId: voucherId,
         );
         return jsonResponse(201, {
           ...orderJson(placed.order, withCodes: true),
@@ -127,11 +136,13 @@ List<RouteEntry> ordersRoutes(
     (
       '/orders/quote',
       // Pública: sin token (o con uno que no sirve), con las promociones de
-      // todos. Cómo se cobraría el carrito, sin guardar nada.
+      // todos. Cómo se cobraría el carrito, sin guardar nada. Con cuenta,
+      // también sus vales que sirven (`vouchers`) y, con voucherId, el
+      // aplicado (`voucher`; si no sirve, el porqué va en `notices`).
       ApiRoute(Method.post, (session, request) async {
         final body = InputReader.body(
           await readJsonBody(request),
-          allowed: const {'items'},
+          allowed: const {'items', 'voucherId'},
         );
         final items = body.objects(
           'items',
@@ -146,6 +157,7 @@ List<RouteEntry> ordersRoutes(
               quantity: item.integer('quantity', min: 1, max: 999),
             ),
         ];
+        final voucherId = body.uuid('voucherId', required: false);
         body.check();
 
         final identity = await optionalIdentity(guards.verifier, request);
@@ -156,7 +168,13 @@ List<RouteEntry> ordersRoutes(
                 session,
                 where: (user) => user.firebaseUid.equals(identity.uid),
               );
-        final (:cart, :products, :pointsEstimate) = await orders.quote(
+        final (
+          :cart,
+          :products,
+          :pointsEstimate,
+          :vouchers,
+          :voucher,
+        ) = await orders.quote(
           session,
           shopper: await shoppers.resolve(session, identity),
           customerId: customer?.id,
@@ -164,15 +182,31 @@ List<RouteEntry> ordersRoutes(
             for (final line in lines)
               (productId: line.productId!, quantity: line.quantity!),
           ],
+          voucherId: customer == null ? null : voucherId,
         );
+        final rewardDiscount = voucher?.discountCents ?? 0;
         return jsonResponse(200, {
           'lines': [
             for (final line in cart.lines)
-              pricedLineJson(line, products[line.productId]!),
+              pricedLineJson(
+                line,
+                products[line.productId]!,
+                fromReward: identical(line, voucher?.giftLine),
+              ),
           ],
           'subtotal': formatMoney(cart.subtotalCents),
-          'discount': formatMoney(cart.discountCents),
-          'total': formatMoney(cart.totalCents),
+          // Con lo que descuenta el vale (también en rewardDiscount).
+          'discount': formatMoney(cart.discountCents + rewardDiscount),
+          'total': formatMoney(cart.totalCents - rewardDiscount),
+          'rewardDiscount': formatMoney(rewardDiscount),
+          'vouchers': [for (final offer in vouchers) voucherOfferJson(offer)],
+          'voucher': voucher == null
+              ? null
+              : {
+                  'id': voucher.offer.id.toString(),
+                  'name': voucher.offer.name,
+                  'discount': formatMoney(voucher.discountCents),
+                },
           'notices': cart.notices,
           // Los puntos de recompensas que daría al entregarse (0 sin cuenta).
           'pointsEstimate': pointsEstimate,
@@ -362,10 +396,15 @@ Map<String, Object?> orderJson(
     'allowedNextStatuses': [
       for (final status in orderStateOfOrder(order).nextStatuses) status.name,
     ],
-    // A precio normal, lo que ahorraron las promociones y lo cobrado.
+    // A precio normal, lo que ahorraron las promociones (y el vale) y lo
+    // cobrado.
     'subtotal': formatMoney(order.subtotalCents),
     'discount': formatMoney(order.discountCents),
     'total': formatMoney(order.totalCents),
+    // El vale de recompensas: lo que descontó (va incluido en discount) y
+    // su nombre.
+    'rewardDiscount': formatMoney(order.rewardDiscountCents),
+    'rewardVoucherName': order.rewardVoucherName,
     'deliveryAddress': order.deliveryAddress,
     'pickupCode': withCodes || withPickupCode ? order.pickupCode : null,
     'deliveryCode': withCodes ? order.deliveryCode : null,
@@ -388,6 +427,8 @@ Map<String, Object?> orderJson(
           'unitPrice': formatMoney(item.unitPriceCents),
           'lineTotal': formatMoney(item.lineTotalCents),
           'isGift': item.isGift,
+          // Un regalo que puso un vale de producto gratis.
+          'fromReward': item.fromReward,
           'promotions': [
             for (final applied in item.promotions ?? const <AppliedPromotion>[])
               {
@@ -408,7 +449,12 @@ Map<String, Object?> orderJson(
 }
 
 /// Una línea cotizada, como las del pedido (sin ids de pedido ni de línea).
-Map<String, Object?> pricedLineJson(PricedLine line, Product product) => {
+/// [fromReward]: el regalo de un vale de producto gratis.
+Map<String, Object?> pricedLineJson(
+  PricedLine line,
+  Product product, {
+  bool fromReward = false,
+}) => {
   'productId': line.productId.toString(),
   'product': {
     'id': product.id.toString(),
@@ -420,10 +466,30 @@ Map<String, Object?> pricedLineJson(PricedLine line, Product product) => {
   'unitPrice': formatMoney(line.unitPriceCents),
   'lineTotal': formatMoney(line.lineTotalCents),
   'isGift': line.isGift,
+  'fromReward': fromReward,
   'promotions': [
     for (final applied in line.promotions)
       {'label': applied.label, 'saved': formatMoney(applied.savedCents)},
   ],
+};
+
+/// Un vale que el cliente puede usar en el carrito, como lo lee la app
+/// (`VoucherOffer`). Los montos, como texto.
+Map<String, Object?> voucherOfferJson(VoucherOffer offer) => {
+  'id': offer.id.toString(),
+  'name': offer.name,
+  'type': offer.type.name,
+  'amount': offer.amountCents == null ? null : formatMoney(offer.amountCents!),
+  'percent': offer.percent,
+  'maxDiscount': offer.maxDiscountCents == null
+      ? null
+      : formatMoney(offer.maxDiscountCents!),
+  'minPurchase': offer.minPurchaseCents == null
+      ? null
+      : formatMoney(offer.minPurchaseCents!),
+  'productId': offer.productId?.toString(),
+  'quantity': offer.quantity,
+  'expiresAt': offer.expiresAt.toUtc().toIso8601String(),
 };
 
 /// Un precio que cambió entre el carrito y el cobro, para avisarle al

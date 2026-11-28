@@ -296,11 +296,15 @@ AdminOrder adminOrder(
   List<OrderLine>? lines,
   int discountCents = 0,
   int? pointsEarned,
+  String? rewardVoucherName,
+  int rewardDiscountCents = 0,
 }) => AdminOrder(
   order: Order(
     id: id,
     number: number,
     pointsEarned: pointsEarned,
+    rewardVoucherName: rewardVoucherName,
+    rewardDiscountCents: rewardDiscountCents,
     status: status,
     readyForPickupAt: readyForPickupAt,
     fulfillmentType: pickupCode == null
@@ -1140,9 +1144,25 @@ class FakeOrderRepository implements OrderRepository {
   /// Los puntos de recompensas que dice la cotización por defecto.
   int pointsEstimate = 0;
 
+  /// Los vales de la cuenta que ofrece la cotización por defecto: los que
+  /// llegan a su compra mínima. Uno fijo descuenta su monto; uno de
+  /// producto gratis agrega el regalo.
+  List<VoucherOffer> voucherOffers = const [];
+
+  /// El vale con que se pidió cada cotización.
+  final quoteVoucherIds = <String?>[];
+
+  /// El vale con que se hizo cada pedido.
+  final placedVoucherIds = <String?>[];
+
   @override
-  Future<Quote> quote(List<QuoteLineRequest> lines, {String? idToken}) async {
+  Future<Quote> quote(
+    List<QuoteLineRequest> lines, {
+    String? idToken,
+    String? voucherId,
+  }) async {
     quotes.add((lines, idToken));
+    quoteVoucherIds.add(voucherId);
     if (quoteFailure case final failure?) throw failure;
     if (quoteWith case final quoteWith?) {
       return quoteWith(lines).forRequest(lines);
@@ -1158,13 +1178,53 @@ class FakeOrderRepository implements OrderRepository {
           ),
     ];
     final total = priced.fold(0, (sum, line) => sum + line.lineTotalCents);
+    final usable = [
+      for (final offer in voucherOffers)
+        if (total >= (offer.minPurchaseCents ?? 0)) offer,
+    ];
+    final notices = <String>[];
+    AppliedVoucher? applied;
+    if (voucherId != null) {
+      final offer = voucherOffers
+          .where((offer) => offer.id == voucherId)
+          .firstOrNull;
+      if (offer == null) {
+        notices.add('Este vale ya no está disponible');
+      } else if (!usable.contains(offer)) {
+        notices.add('Compra mínima S/ ${offer.minPurchaseCents! ~/ 100}');
+      } else if (offer.type == 'freeProduct') {
+        final product = await catalog.product(offer.productId!);
+        priced.add(
+          OrderLine(
+            productId: product.id,
+            name: product.name,
+            quantity: offer.quantity ?? 1,
+            unitPriceCents: 0,
+            isGift: true,
+            fromReward: true,
+          ),
+        );
+        applied = (id: offer.id, name: offer.name, discountCents: 0);
+      } else {
+        final amount = offer.amountCents ?? 0;
+        applied = (
+          id: offer.id,
+          name: offer.name,
+          discountCents: amount < total ? amount : total,
+        );
+      }
+    }
+    final discount = applied?.discountCents ?? 0;
     return Quote(
       lines: priced,
       subtotalCents: total,
-      discountCents: 0,
-      totalCents: total,
+      discountCents: discount,
+      totalCents: total - discount,
+      notices: notices,
       requested: lines,
       pointsEstimate: pointsEstimate,
+      vouchers: usable,
+      voucher: applied,
     );
   }
 
@@ -1174,10 +1234,12 @@ class FakeOrderRepository implements OrderRepository {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
     String? deliveryAddress,
     required List<OrderLineRequest> lines,
+    String? voucherId,
   }) async {
     tokens.add(idToken);
     if (failure case final failure?) throw failure;
     placed.add(lines);
+    placedVoucherIds.add(voucherId);
     deliveries.add((fulfillmentType, deliveryAddress));
     final pickup = fulfillmentType == FulfillmentType.pickup;
     final changes = <PriceChange>[];
@@ -2057,7 +2119,11 @@ class FakeRewardsRepository implements RewardsRepository {
     RewardsMe? me,
     List<RewardEntry> entries = const [],
     this.codes = const {'BETO2345'},
-  }) : current =
+    List<RewardCatalogItem> catalog = const [],
+    List<RewardVoucher> vouchers = const [],
+  }) : catalogItems = [...catalog],
+       voucherList = [...vouchers],
+       current =
            me ??
            const RewardsMe(
              enabled: true,
@@ -2074,6 +2140,53 @@ class FakeRewardsRepository implements RewardsRepository {
 
   /// Los códigos que se mandaron como "quién me invitó".
   final referrers = <String>[];
+
+  /// Los premios del catálogo y los vales de la cuenta.
+  final List<RewardCatalogItem> catalogItems;
+  final List<RewardVoucher> voucherList;
+
+  /// Los premios canjeados, por id.
+  final redeemed = <String>[];
+
+  /// Si no es null, `redeem` falla con esto (p. ej. 409 sin puntos).
+  ApiFailure? redeemFailure;
+
+  @override
+  Future<List<RewardCatalogItem>> catalog() async => catalogItems;
+
+  /// Como el servidor: descuenta los puntos y deja un vale disponible por
+  /// 30 días, con el código CANJE1XY, CANJE2XY…
+  @override
+  Future<RewardVoucher> redeem(String itemId) async {
+    redeemed.add(itemId);
+    if (redeemFailure case final failure?) throw failure;
+    final item = catalogItems.firstWhere((item) => item.id == itemId);
+    final now = DateTime.now().toUtc();
+    final voucher = RewardVoucher(
+      id: 'vale-${redeemed.length}',
+      code: 'CANJE${redeemed.length}XY',
+      name: item.name,
+      type: item.type,
+      pointsSpent: item.pointsCost,
+      status: RewardVoucherStatus.available,
+      createdAt: now,
+      expiresAt: now.add(const Duration(days: 30)),
+    );
+    voucherList.insert(0, voucher);
+    current = RewardsMe(
+      enabled: current.enabled,
+      pointsName: current.pointsName,
+      balance: current.balance - item.pointsCost,
+      referralCode: current.referralCode,
+      expiresAt: current.expiresAt,
+      canSetReferrer: current.canSetReferrer,
+      vipMultiplier: current.vipMultiplier,
+    );
+    return voucher;
+  }
+
+  @override
+  Future<List<RewardVoucher>> vouchers() async => voucherList;
 
   @override
   Future<RewardsMe> me() async => current;
@@ -2110,8 +2223,20 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
     AdminRewardSettings? settings,
     List<AdminRewardRule> rules = const [],
     List<AdminRewardCustomerDetail> customers = const [],
-    this.monthSummary = (earned: 0, redeemed: 0, expired: 0, adjusted: 0),
-  }) : current =
+    this.monthSummary = (
+      earned: 0,
+      redeemed: 0,
+      expired: 0,
+      adjusted: 0,
+      refunded: 0,
+      availableVouchers: 0,
+      topItems: const [],
+    ),
+    List<AdminRewardItem> items = const [],
+    List<AdminRewardVoucher> vouchers = const [],
+  }) : itemList = [...items],
+       voucherList = [...vouchers],
+       current =
            settings ??
            const AdminRewardSettings(
              enabled: true,
@@ -2126,6 +2251,17 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
   final List<AdminRewardRule> ruleList;
   final List<AdminRewardCustomerDetail> customerList;
   final AdminRewardSummary monthSummary;
+
+  /// El catálogo y los vales que se encuentran por código.
+  final List<AdminRewardItem> itemList;
+  final List<AdminRewardVoucher> voucherList;
+
+  /// Los premios que se mandaron a crear o guardar, como llegaron.
+  final savedItems = <AdminRewardItem>[];
+
+  /// Los vales entregados y los anulados (con su motivo).
+  final delivered = <String>[];
+  final cancelled = <(String, String)>[];
 
   /// Lo que se mandó a guardar, en orden.
   final savedSettings = <AdminRewardSettings>[];
@@ -2229,6 +2365,119 @@ class FakeAdminRewardsRepository implements AdminRewardsRepository {
 
   @override
   Future<AdminRewardSummary> summary() async => monthSummary;
+
+  @override
+  Future<List<AdminRewardItem>> items() async => [...itemList];
+
+  @override
+  Future<AdminRewardItem> createItem(AdminRewardItem item) async {
+    savedItems.add(item);
+    final created = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': 'premio-${itemList.length + 1}',
+      'redeemed': 0,
+    });
+    itemList.insert(0, created);
+    return created;
+  }
+
+  @override
+  Future<AdminRewardItem> updateItem(AdminRewardItem item) async {
+    savedItems.add(item);
+    final i = itemList.indexWhere((existing) => existing.id == item.id);
+    return itemList[i] = item;
+  }
+
+  @override
+  Future<AdminRewardItem> uploadItemImage(
+    String id,
+    List<int> bytes, {
+    required String contentType,
+  }) async {
+    final i = itemList.indexWhere((item) => item.id == id);
+    final item = itemList[i];
+    return itemList[i] = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': id,
+      'imageUrl': '/images/rewards/$id/foto.jpg',
+    });
+  }
+
+  @override
+  Future<AdminRewardItem> removeItemImage(String id) async {
+    final i = itemList.indexWhere((item) => item.id == id);
+    final item = itemList[i];
+    return itemList[i] = AdminRewardItem.fromJson({
+      ...item
+          .toBody(creating: true)
+          .map(
+            (key, value) =>
+                MapEntry(key, value is num ? _amount(key, value) : value),
+          ),
+      'id': id,
+      'imageUrl': null,
+    });
+  }
+
+  /// Como el servidor: busca el código sin espacios y en mayúsculas.
+  @override
+  Future<AdminRewardVoucher> voucherByCode(String code) async {
+    final normalized = code.replaceAll(RegExp(r'\s'), '').toUpperCase();
+    return voucherList.firstWhere(
+      (voucher) => voucher.code == normalized,
+      orElse: () => throw const ApiFailure('Vale no encontrado', status: 404),
+    );
+  }
+
+  @override
+  Future<AdminRewardVoucher> deliverVoucher(String id) async {
+    delivered.add(id);
+    final i = voucherList.indexWhere((voucher) => voucher.id == id);
+    return voucherList[i] = voucherList[i].withStatus(RewardVoucherStatus.used);
+  }
+
+  @override
+  Future<AdminRewardVoucher> cancelVoucher(
+    String id, {
+    required String reason,
+  }) async {
+    cancelled.add((id, reason));
+    final i = voucherList.indexWhere((voucher) => voucher.id == id);
+    final voucher = voucherList[i].withStatus(RewardVoucherStatus.cancelled);
+    voucherList[i] = voucher;
+    // En la ficha de su cliente, también.
+    for (final (j, customer) in customerList.indexed) {
+      if (!customer.vouchers.any((v) => v.id == id)) continue;
+      customerList[j] = AdminRewardCustomerDetail(
+        userId: customer.userId,
+        name: customer.name,
+        email: customer.email,
+        balance: customer.balance + voucher.pointsSpent,
+        referralCode: customer.referralCode,
+        expiresAt: customer.expiresAt,
+        entries: customer.entries,
+        vouchers: [for (final v in customer.vouchers) v.id == id ? voucher : v],
+      );
+    }
+    return voucher;
+  }
+
+  /// Un número de [toBody] como lo devuelve el servidor: los montos, como
+  /// texto ("10"); los demás, tal cual.
+  static Object _amount(String key, num value) =>
+      const {'amount', 'maxDiscount', 'minPurchase'}.contains(key)
+      ? formatAmount((value * 100).round())
+      : value;
 }
 
 /// [cents] como lo manda el servidor en el JSON ("100", "4.5").

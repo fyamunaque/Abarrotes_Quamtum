@@ -180,22 +180,7 @@ class AdminShell extends ConsumerWidget {
         child: Scaffold(
           appBar: AppBar(
             toolbarHeight: 64,
-            title: const Row(
-              children: [
-                NeilsLogo(),
-                // El espacio se encoge con el título: en un teléfono angosto
-                // solo entra el logo.
-                Flexible(
-                  child: Padding(
-                    padding: EdgeInsets.only(left: 12),
-                    child: Text(
-                      'Panel de la tienda',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            title: const PanelBrand(),
             actions: [
               TextButton(
                 onPressed: () => context.go(Routes.home),
@@ -316,4 +301,38 @@ class _BottomBar extends StatelessWidget {
       ],
     );
   }
+}
+
+/// El logo y "Panel de la tienda", arriba del panel. El espacio se encoge
+/// con el título: en un teléfono angosto solo entra el logo y, si ni eso
+/// (a 320 px con el texto agrandado, las acciones se llevan casi todo), el
+/// logo se achica.
+class PanelBrand extends StatelessWidget {
+  const PanelBrand({super.key});
+
+  /// Desde este ancho entra, después del logo, algo del título.
+  static const titleFrom = 120.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => constraints.maxWidth < titleFrom
+        ? const Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(fit: BoxFit.scaleDown, child: NeilsLogo()),
+          )
+        : const Row(
+            children: [
+              NeilsLogo(),
+              Flexible(
+                child: Padding(
+                  padding: EdgeInsets.only(left: 12),
+                  child: Text(
+                    'Panel de la tienda',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ],
+          ),
+  );
 }

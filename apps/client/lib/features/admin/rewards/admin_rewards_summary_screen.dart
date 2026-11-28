@@ -7,7 +7,6 @@ import '../../rewards/points_format.dart';
 import '../../shared/error_message.dart';
 import '../home/kpi_card.dart';
 import '../shared/admin_page.dart';
-import '../shared/panel_tabs.dart';
 import '../shared/refresh_button.dart';
 import 'rewards_tabs.dart';
 
@@ -27,48 +26,75 @@ class AdminRewardsSummaryScreen extends ConsumerWidget {
         ),
       ],
       children: [
-        const PanelTabs(tabs: rewardsTabs, current: Routes.adminRewards),
+        const RewardsTabs(current: Routes.adminRewards),
         const SizedBox(height: 16),
         switch (summary) {
-          AsyncData(:final value) => Wrap(
-            spacing: 16,
-            runSpacing: 16,
+          AsyncData(:final value) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (icon, title, points, detail) in [
-                (
-                  Icons.add_circle_outline,
-                  'Puntos dados',
-                  formatPoints(value.earned),
-                  'Por pedidos, hitos y referidos',
+              Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  for (final (icon, title, points, detail) in [
+                    (
+                      Icons.add_circle_outline,
+                      'Puntos dados',
+                      formatPoints(value.earned),
+                      'Por pedidos, hitos y referidos',
+                    ),
+                    (
+                      Icons.redeem_outlined,
+                      'Canjeados',
+                      formatPoints(value.redeemed),
+                      'Gastados en premios',
+                    ),
+                    (
+                      Icons.hourglass_bottom,
+                      'Vencidos',
+                      formatPoints(value.expired),
+                      'Por inactividad',
+                    ),
+                    (
+                      Icons.tune_outlined,
+                      'Ajustes del personal',
+                      signedPoints(value.adjusted),
+                      'Dados menos quitados',
+                    ),
+                    (
+                      Icons.confirmation_number_outlined,
+                      'Vales disponibles',
+                      formatPoints(value.availableVouchers),
+                      'Canjeados y sin usar, hoy',
+                    ),
+                  ])
+                    SizedBox(
+                      width: 260,
+                      child: KpiCard(
+                        icon: icon,
+                        title: title,
+                        value: points,
+                        detail: detail,
+                      ),
+                    ),
+                ],
+              ),
+              if (value.topItems.isNotEmpty) ...[
+                const SizedBox(height: 24),
+                Text(
+                  'Los premios más canjeados',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                (
-                  Icons.redeem_outlined,
-                  'Canjeados',
-                  formatPoints(value.redeemed),
-                  'Gastados en premios',
-                ),
-                (
-                  Icons.hourglass_bottom,
-                  'Vencidos',
-                  formatPoints(value.expired),
-                  'Por inactividad',
-                ),
-                (
-                  Icons.tune_outlined,
-                  'Ajustes del personal',
-                  signedPoints(value.adjusted),
-                  'Dados menos quitados',
-                ),
-              ])
-                SizedBox(
-                  width: 260,
-                  child: KpiCard(
-                    icon: icon,
-                    title: title,
-                    value: points,
-                    detail: detail,
+                const SizedBox(height: 8),
+                for (final (i, item) in value.topItems.indexed)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      '${i + 1}. ${item.name}: ${item.redeemed} '
+                      '${item.redeemed == 1 ? 'canje' : 'canjes'}',
+                    ),
                   ),
-                ),
+              ],
             ],
           ),
           AsyncError(:final error) => Text(
