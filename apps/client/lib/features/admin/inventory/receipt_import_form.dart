@@ -48,6 +48,11 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
 
   bool _busy = false;
 
+  /// La carga va en camino: el formulario no se cierra (ni con la X, ni con
+  /// Atrás, ni tocando fuera) hasta saber si se cargó, para que nadie la
+  /// vuelva a cargar creyendo que no llegó.
+  bool _loading = false;
+
   static const _maxReference = 80;
 
   @override
@@ -136,6 +141,7 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
     if (!_canLoad) return;
     setState(() {
       _busy = true;
+      _loading = true;
       _error = null;
     });
     try {
@@ -166,7 +172,12 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -175,6 +186,17 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
     final theme = Theme.of(context);
     final preview = _preview;
     final problems = _problems;
+    return PopScope(
+      canPop: !_loading,
+      child: _content(theme, preview, problems),
+    );
+  }
+
+  Widget _content(
+    ThemeData theme,
+    ReceiptPreview? preview,
+    List<({int row, String text})> problems,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

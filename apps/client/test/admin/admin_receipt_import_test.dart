@@ -247,6 +247,30 @@ void main() {
     );
   });
 
+  testWidgets('mientras carga no se cierra: termina y avisa', (tester) async {
+    await pumpInventory(tester);
+    await openAndPick(tester);
+
+    inventory.receiveGate = Completer<void>();
+    await tester.ensureVisible(load());
+    await tester.tap(load());
+    await tester.pump();
+    // Ni con la X ni tocando fuera del diálogo.
+    await tester.tap(find.byType(CloseButton));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ReceiptImportForm), findsOneWidget);
+
+    inventory.receiveGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(ReceiptImportForm), findsNothing);
+    expect(
+      find.text('Cargaste la entrada: 2 productos, 15 unidades'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'si la carga falla por un problema nuevo, lo muestra y no cierra',
     (tester) async {
