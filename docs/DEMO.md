@@ -171,8 +171,17 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    - buscar por nombre o SKU;
    - el stock bajo resaltado;
    - editar un precio o crear un producto.
-8. **Inventario:** registrar una entrada para el producto agotado. El formulario muestra cómo
-   queda el stock antes de guardar, y en la tienda deja de estar agotado.
+8. **Inventario:**
+   - registrar una entrada para el producto agotado. El formulario muestra cómo queda el stock
+     antes de guardar, y en la tienda deja de estar agotado;
+   - **"Importar entrada"** con el archivo de ejemplo `docs/demo/entrada-de-ejemplo.xlsx` (una guía
+     con cinco productos del catálogo de ejemplo, con los títulos debajo de un encabezado): la
+     vista previa muestra cada producto con "+12" y "40 → 52" y el resumen "5 productos · 126
+     unidades". Con la referencia "Guía 001-2345", "Cargar entrada" suma todo de una vez y el
+     historial muestra las cinco entradas. Para ver los problemas, cambiar un código del archivo
+     por `9999` y volver a elegirlo: "Fila N: No hay un producto con el código 9999" y no deja
+     cargar. El archivo se vuelve a generar con `flutter test tool/demo_receipt_test.dart` (desde
+     `apps/client`).
 9. **Promociones:**
    - crear una que empiece hoy: en la tienda aparece el precio rebajado;
    - crear un **2x1** ("Tipo de promoción": NxM, lleva 2, paga 1) en otro producto: el catálogo
