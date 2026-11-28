@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,6 +144,36 @@ void main() {
     await tapAndSettle(tester, confirmButton());
     expect(orders.deliveries.single, (FulfillmentType.delivery, 'dir-trabajo'));
   });
+
+  testWidgets(
+    'si la lista todavía carga al confirmar, el pedido va a la elegida',
+    (tester) async {
+      await pumpCart(tester);
+      await tapAndSettle(tester, find.text('Cambiar'));
+      await tapAndSettle(tester, find.text('Trabajo'));
+
+      // Sale del carrito y vuelve: la lista se pide de nuevo y tarda.
+      addresses.listGate = Completer<void>();
+      container.read(routerProvider).go(Routes.catalog);
+      await tester.pumpAndSettle();
+      container.read(routerProvider).go(Routes.cart);
+      // Mientras carga, el indicador gira: sin pumpAndSettle.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.ensureVisible(confirmButton());
+      await tester.pump();
+      await tester.tap(confirmButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(orders.deliveries.single, (
+        FulfillmentType.delivery,
+        'dir-trabajo',
+      ));
+      addresses.listGate!.complete();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('Cambiar › Agregar dirección la elige', (tester) async {
     await pumpCart(tester);
