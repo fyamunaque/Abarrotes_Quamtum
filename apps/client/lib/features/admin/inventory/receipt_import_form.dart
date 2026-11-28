@@ -61,12 +61,15 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
       (sku: row.sku, quantity: row.quantity),
   ];
 
+  /// Las filas del Excel de cada código.
+  Map<String, List<int>> get _rowsOf => {
+    for (final row in _parse?.rows ?? const <ReceiptRow>[]) row.sku: row.rows,
+  };
+
   /// Los problemas del archivo y los del servidor, cada uno con su fila, en
   /// el orden del archivo.
   List<({int row, String text})> get _problems {
-    final rowsOf = {
-      for (final row in _parse?.rows ?? const <ReceiptRow>[]) row.sku: row.rows,
-    };
+    final rowsOf = _rowsOf;
     return [
       for (final problem in _parse?.problems ?? const <RowProblem>[])
         (
@@ -238,7 +241,8 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
             ),
           ],
           const SizedBox(height: 8),
-          for (final line in preview.lines) _ReceiptLineTile(line),
+          for (final line in preview.lines)
+            _ReceiptLineTile(line, rows: _rowsOf[line.sku] ?? const []),
         ],
         const SizedBox(height: 24),
         if (_error case final error?) ...[
@@ -258,9 +262,13 @@ class _ReceiptImportFormState extends ConsumerState<ReceiptImportForm> {
 /// Un producto de la vista previa: su nombre y código, cuánto llega y cómo
 /// queda el stock.
 class _ReceiptLineTile extends StatelessWidget {
-  const _ReceiptLineTile(this.line);
+  const _ReceiptLineTile(this.line, {required this.rows});
 
   final ReceiptPreviewLine line;
+
+  /// Las filas del Excel de este código: si son varias (se sumaron), se
+  /// dicen junto al código.
+  final List<int> rows;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +285,12 @@ class _ReceiptLineTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(line.name, style: theme.textTheme.bodyMedium),
-                Text(line.sku, style: muted),
+                Text(
+                  rows.length > 1
+                      ? '${line.sku} · ${rowsLabel(rows)}'
+                      : line.sku,
+                  style: muted,
+                ),
               ],
             ),
           ),

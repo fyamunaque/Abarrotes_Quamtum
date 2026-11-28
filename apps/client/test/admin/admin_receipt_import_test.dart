@@ -132,6 +132,24 @@ void main() {
     expect(inventory.stock['arroz'], 30);
   });
 
+  testWidgets('un código repetido dice de qué filas sale', (tester) async {
+    reader = FakeReceiptFileReader((
+      rows: [
+        (sku: '1001', quantity: 15, rows: [2, 5]),
+        (sku: '1002', quantity: 3, rows: [3]),
+      ],
+      problems: const <RowProblem>[],
+    ));
+    await pumpInventory(tester);
+
+    await openAndPick(tester);
+
+    expect(find.text('1001 · Filas 2 y 5'), findsOneWidget);
+    // Un código de una sola fila, solo con su código.
+    expect(find.text('1002'), findsOneWidget);
+    expect(find.text('+15'), findsOneWidget);
+  });
+
   testWidgets('los problemas van primero, con su fila, y no deja cargar', (
     tester,
   ) async {
