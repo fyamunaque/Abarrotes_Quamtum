@@ -9,6 +9,7 @@ import 'account.dart';
 import 'appearance_controls.dart';
 import 'cart_bar.dart';
 import 'cart_button.dart';
+import 'notice_strip.dart';
 import 'page_title.dart';
 import 'store_menu.dart';
 import 'store_search_field.dart';
@@ -113,76 +114,79 @@ class PublicScaffold extends ConsumerWidget {
     return PageTitle(
       title: title,
       child: Scaffold(
-        appBar: compact && !phoneBar
-            ? null
-            : compact
-            ? AppBar(
-                toolbarHeight: 64,
-                centerTitle: true,
-                leading: Builder(
-                  builder: (context) => IconButton(
-                    tooltip: 'Menú',
-                    icon: const Icon(Icons.menu),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
+        appBar: _withNotice(
+          ref,
+          compact && !phoneBar
+              ? null
+              : compact
+              ? AppBar(
+                  toolbarHeight: 64,
+                  centerTitle: true,
+                  leading: Builder(
+                    builder: (context) => IconButton(
+                      tooltip: 'Menú',
+                      icon: const Icon(Icons.menu),
+                      onPressed: () => Scaffold.of(context).openDrawer(),
+                    ),
                   ),
-                ),
-                title: const _HomeLink(height: 32),
-                actions: const [CartButton(), SizedBox(width: 4)],
-              )
-            : AppBar(
-                toolbarHeight: 72,
-                title: Row(
-                  children: [
-                    const _HomeLink(height: 40),
-                    const SizedBox(width: 24),
-                    const _SectionLink(
-                      'Inicio',
-                      Routes.home,
-                      StoreSection.home,
-                    ),
-                    const _SectionLink(
-                      'Catálogo',
-                      Routes.catalog,
-                      StoreSection.catalog,
-                    ),
-                    const _SectionLink(
-                      'Promociones',
-                      Routes.promotions,
-                      StoreSection.promotions,
-                    ),
-                    if (_showSearch(context)) ...[
-                      const SizedBox(width: 16),
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 280),
-                          child: const StoreSearchField(),
-                        ),
+                  title: const _HomeLink(height: 32),
+                  actions: const [CartButton(), SizedBox(width: 4)],
+                )
+              : AppBar(
+                  toolbarHeight: 72,
+                  title: Row(
+                    children: [
+                      const _HomeLink(height: 40),
+                      const SizedBox(width: 24),
+                      const _SectionLink(
+                        'Inicio',
+                        Routes.home,
+                        StoreSection.home,
                       ),
+                      const _SectionLink(
+                        'Catálogo',
+                        Routes.catalog,
+                        StoreSection.catalog,
+                      ),
+                      const _SectionLink(
+                        'Promociones',
+                        Routes.promotions,
+                        StoreSection.promotions,
+                      ),
+                      if (_showSearch(context)) ...[
+                        const SizedBox(width: 16),
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 280),
+                            child: const StoreSearchField(),
+                          ),
+                        ),
+                      ],
                     ],
+                  ),
+                  actions: [
+                    ...switch (session) {
+                      // Mientras se sabe si hay una cuenta abierta, nada: así
+                      // no aparece "Ingresar" un instante.
+                      SessionLoading() => const <Widget>[],
+                      SignedOut() => [
+                        TextButton(
+                          onPressed: () => context.go(Routes.login),
+                          child: const Text('Ingresar'),
+                        ),
+                      ],
+                      // Hasta searchFrom, con las secciones no entra entera: va
+                      // en su menú.
+                      SignedIn(:final user) => [
+                        AccountActions(user, inlineFrom: searchFrom),
+                      ],
+                    },
+                    const AppearanceButton(),
+                    const CartButton(),
+                    const SizedBox(width: 8),
                   ],
                 ),
-                actions: [
-                  ...switch (session) {
-                    // Mientras se sabe si hay una cuenta abierta, nada: así
-                    // no aparece "Ingresar" un instante.
-                    SessionLoading() => const <Widget>[],
-                    SignedOut() => [
-                      TextButton(
-                        onPressed: () => context.go(Routes.login),
-                        child: const Text('Ingresar'),
-                      ),
-                    ],
-                    // Hasta searchFrom, con las secciones no entra entera: va
-                    // en su menú.
-                    SignedIn(:final user) => [
-                      AccountActions(user, inlineFrom: searchFrom),
-                    ],
-                  },
-                  const AppearanceButton(),
-                  const CartButton(),
-                  const SizedBox(width: 8),
-                ],
-              ),
+        ),
         drawer: compact ? const StoreMenu() : null,
         bottomNavigationBar:
             bottomBar ?? (showCartBar && compact ? const StoreCartBar() : null),
@@ -220,6 +224,12 @@ class PublicScaffold extends ConsumerWidget {
       ),
     );
   }
+
+  /// [bar] con el aviso de arriba de la tienda encima, si hay uno.
+  static PreferredSizeWidget? _withNotice(
+    WidgetRef ref,
+    PreferredSizeWidget? bar,
+  ) => bar != null && NoticeStrip.showsFor(ref) ? NoticeAppBar(bar: bar) : bar;
 
   Widget _refreshable(Widget scroll) => switch (onRefresh) {
     final onRefresh? => RefreshIndicator(onRefresh: onRefresh, child: scroll),

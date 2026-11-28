@@ -1,0 +1,35 @@
+### Un banner de la portada: una imagen (de escritorio y, opcional, de
+### teléfono) que lleva a un lugar de la tienda. Lo sube el personal con
+### promotions.manage.
+class: StoreBanner
+table: banners
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  ### Para el panel y para lectores de pantalla.
+  name: String
+  placement: BannerPlacement
+  ### Las imágenes subidas (URL de /images/banners/…); sin la de escritorio
+  ### no se muestra ni se puede activar.
+  desktopImageUrl: String?
+  phoneImageUrl: String?
+  ### A dónde lleva: el id de la categoría o del producto, o el texto de la
+  ### búsqueda, según targetType.
+  targetType: StoreLinkType
+  targetId: UuidValue?
+  targetSearch: String?
+  ### Los días en que sale (opcionales), como en las promociones: startDate a
+  ### las 00:00 de Lima del primer día y endDate a las 00:00 del día
+  ### siguiente al último (límite exclusivo).
+  startDate: DateTime?
+  endDate: DateTime?
+  ### Apagado al crearlo: se prende con su imagen de escritorio.
+  active: bool, default=false
+  ### El orden dentro de su lugar (0 primero).
+  position: int, default=0
+  createdAt: DateTime, default=now
+  ### Serverpod no tiene @updatedAt: lo actualiza quien lo modifica.
+  updatedAt: DateTime, default=now
+  updatedByUserId: UuidValue?
+indexes:
+  banners_placement_position_idx:
+    fields: placement, position

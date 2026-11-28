@@ -37,6 +37,14 @@ class HttpStoreRepository implements StoreRepository {
         final cents? => cents / 100,
         null => null,
       },
+      // El aviso de arriba; null lo quita.
+      'notice': switch (settings.notice) {
+        final notice? => {
+          'text': notice.text,
+          'target': notice.target?.toJson(),
+        },
+        null => null,
+      },
     }, fallback: 'No se pudieron guardar los datos de la tienda.');
     return decodeResponse(() => StoreSettings.fromJson(json));
   }

@@ -182,6 +182,16 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
      lleva a "Mis códigos": escribir `demo-10` (vale en minúsculas), "Activar", y de vuelta en
      el carrito la línea dice "Código DEMO-10: …". Al hacer el pedido se gasta el uso: el código
      ya no aparece en "Mis códigos" (si se cancela el pedido, vuelve).
+   - **Banners:** en la pestaña **Banners**, "Nuevo banner": un nombre, "Carrusel", a dónde
+     lleva (p. ej. "Las promociones"), la imagen de escritorio (recomendado 1920 × 480 px) y,
+     si hay, la de teléfono (1080 × 810 px; sin ella, el teléfono usa la de escritorio). Con
+     la imagen de escritorio ya se puede encender "Activo"; guardar. La lista lo muestra con
+     su estado (Programado si sus fechas todavía no empiezan) y las flechas cambian el orden.
+     La portada de la tienda todavía no los muestra.
+   - **El aviso de arriba:** en **Tienda**, "Texto del aviso" (p. ej. "Usa el código DEMO-10
+     y ahorra 10 %") y "A dónde lleva": "Las promociones"; guardar. La tienda lo muestra en
+     una franja arriba de la barra, en todas sus pantallas, y tocarlo lleva a Promociones.
+     Vaciar el texto lo quita.
 10. **Clientes VIP:**
    - pegar varios correos de una vez y mostrar el resumen (agregados, ya estaban, no válidos);
    - en **Promociones**, crear una "Solo clientes VIP": lleva la insignia VIP en la lista.

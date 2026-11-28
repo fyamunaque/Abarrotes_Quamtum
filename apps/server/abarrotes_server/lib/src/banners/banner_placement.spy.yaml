@@ -1,0 +1,8 @@
+### Dónde va un banner en la portada.
+enum: BannerPlacement
+serialized: byName
+values:
+  ### El carrusel de arriba, de borde a borde.
+  - carousel
+  ### Entre los estantes, en el ancho del contenido.
+  - middle

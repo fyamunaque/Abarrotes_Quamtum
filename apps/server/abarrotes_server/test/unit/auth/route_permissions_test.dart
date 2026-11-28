@@ -1,4 +1,6 @@
 import 'package:abarrotes_server/src/auth/guards.dart';
+import 'package:abarrotes_server/src/banners/banners_routes.dart';
+import 'package:abarrotes_server/src/banners/banners_service.dart';
 import 'package:abarrotes_server/src/categories/categories_routes.dart';
 import 'package:abarrotes_server/src/categories/categories_service.dart';
 import 'package:abarrotes_server/src/common/api_route.dart';
@@ -92,6 +94,7 @@ void main() {
         guards,
       ),
       ...vipRoutes(const VipService(), guards),
+      ...bannersRoutes(BannersService(), guards),
       ...staffRoutes(
         roles: const RolesService(),
         staff: const StaffService(),
@@ -183,6 +186,17 @@ void main() {
       'GET /orders/mine': 'cuenta',
       'GET /orders': 'orders.view',
       'PATCH /orders/:id/status': 'orders.updateStatus',
+      // Los banners de la portada: los maneja quien maneja las promociones.
+      'GET /banners': 'promotions.manage',
+      'POST /banners': 'promotions.manage',
+      'PATCH /banners/:id': 'promotions.manage',
+      'DELETE /banners/:id': 'promotions.manage',
+      'POST /banners/reorder': 'promotions.manage',
+      'PUT /banners/:id/image/:variant': 'promotions.manage',
+      'DELETE /banners/:id/image/:variant': 'promotions.manage',
+      // La portada los lee sin cuenta, y sus imágenes también.
+      'GET /banners/active': 'pública',
+      'GET /images/banners/:bannerId/:file': 'pública',
       // El envío: la tienda propone y acepta una contrapropuesta; el dueño
       // del pedido acepta, negocia o rechaza (el servicio revisa que sea
       // suyo).

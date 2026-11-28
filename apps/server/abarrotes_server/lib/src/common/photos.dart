@@ -59,7 +59,14 @@ class Photos {
   /// reconoce por su contenido. Si no es una de esas o es demasiado grande
   /// para abrirla, [ApiException] 400.
   static Uint8List processPhoto(Uint8List bytes, {required int maxSide}) {
-    final decoder = img.findDecoderForData(bytes);
+    img.Decoder? decoder;
+    try {
+      decoder = img.findDecoderForData(bytes);
+    } catch (_) {
+      // Un archivo de pocos bytes puede hacer fallar a un detector (p. ej.
+      // el de PSD lee más de lo que hay): no es una foto que se reconozca.
+      decoder = null;
+    }
     if (decoder == null ||
         !const {
           img.ImageFormat.jpg,

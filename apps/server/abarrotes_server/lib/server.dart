@@ -5,6 +5,8 @@ import 'src/auth/firebase_authentication_handler.dart';
 import 'src/auth/firebase_token_verifier.dart';
 import 'src/auth/google_public_keys.dart';
 import 'src/auth/guards.dart';
+import 'src/banners/banners_routes.dart';
+import 'src/banners/banners_service.dart';
 import 'src/categories/categories_routes.dart';
 import 'src/categories/categories_service.dart';
 import 'src/common/api_route.dart';
@@ -19,6 +21,7 @@ import 'src/orders/orders_routes.dart';
 import 'src/orders/orders_service.dart';
 import 'src/orders/push_delivery_fee_notifier.dart';
 import 'src/orders/push_order_status_notifier.dart';
+import 'src/products/catalog_link_targets.dart';
 import 'src/products/products_routes.dart';
 import 'src/products/products_service.dart';
 import 'src/staff/audit_log_repository.dart';
@@ -182,6 +185,12 @@ void run(List<String> args) async {
       guards,
     ),
     ...vipRoutes(vips, guards),
+    // Los banners de la portada (con promotions.manage).
+    ...bannersRoutes(
+      // El destino de cada banner se revisa contra el catálogo.
+      BannersService(targets: const CatalogLinkTargets()),
+      guards,
+    ),
     ...rewardsRoutes(
       RewardsService(ledger: ledger, vips: vips),
       guards,

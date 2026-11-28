@@ -154,8 +154,8 @@ class InputReader {
       _read(field, required, false, 'un UUID', (value) => parseUuid(value));
 
   /// Un día de la tienda, `AAAA-MM-DD`.
-  String? day(String field, {bool required = true}) =>
-      _read(field, required, false, 'una fecha AAAA-MM-DD', (value) {
+  String? day(String field, {bool required = true, bool nullable = false}) =>
+      _read(field, required, nullable, 'una fecha AAAA-MM-DD', (value) {
         return value is String && isValidDay(value) ? value : null;
       });
 
@@ -203,6 +203,25 @@ class InputReader {
       _errors.add('${_at(field)} admite como máximo $maxLength caracteres');
     }
     return valid ? trimmed : null;
+  });
+
+  /// Un objeto, p. ej. el destino de un banner (`target: {type, id}`). Se lee
+  /// con su propio InputReader (con sus [allowed]); los errores van a esta
+  /// misma lista, con el nombre: `target.id es obligatorio`.
+  InputReader? object(
+    String field, {
+    required Set<String> allowed,
+    bool required = true,
+    bool nullable = false,
+  }) => _read(field, required, nullable, 'un objeto', (value) {
+    if (value is! Map<String, dynamic>) return null;
+    return InputReader._(
+      value,
+      false,
+      allowed,
+      errors: _errors,
+      prefix: '${_at(field)}.',
+    );
   });
 
   /// Una lista de objetos, p. ej. las líneas de un pedido. Cada uno se lee con

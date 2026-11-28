@@ -5,6 +5,7 @@ import '../common/api_route.dart';
 import '../common/http_json.dart';
 import '../common/input_reader.dart';
 import '../common/money.dart';
+import '../common/store_link.dart';
 import '../generated/protocol.dart';
 import 'store_settings_service.dart';
 
@@ -40,6 +41,7 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
             'deliveryRoadFactorPercent',
             'deliveryZoneKm',
             'freeDeliveryFrom',
+            'notice',
           },
         );
         final name = body.text('name', maxLength: 100, required: false);
@@ -109,6 +111,23 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
           required: false,
           nullable: true,
         );
+        // El aviso de arriba: {text (1–120), target?}; null lo quita.
+        final notice = body.object(
+          'notice',
+          allowed: const {'text', 'target'},
+          required: false,
+          nullable: true,
+        );
+        final noticeText = notice?.text('text', maxLength: 120);
+        final noticeTarget = notice == null
+            ? null
+            : readStoreLink(
+                notice,
+                'target',
+                label: 'notice.target',
+                required: false,
+                nullable: true,
+              );
         body.check();
 
         final saved = await store.update(session, (current) {
@@ -146,6 +165,14 @@ List<RouteEntry> storeRoutes(StoreSettingsService store, Guards guards) => [
           if (body.has('freeDeliveryFrom')) {
             settings = settings.copyWith(freeDeliveryFromCents: freeFrom);
           }
+          if (body.has('notice')) {
+            settings = settings.copyWith(
+              noticeText: noticeText,
+              noticeTargetType: noticeTarget?.type,
+              noticeTargetId: noticeTarget?.id,
+              noticeTargetSearch: noticeTarget?.search,
+            );
+          }
           return settings;
         }, by: request.currentUser);
         return jsonResponse(200, storeSettingsJson(saved));
@@ -175,6 +202,21 @@ Map<String, Object?> storeSettingsJson(StoreSettings settings) => {
   },
   'freeDeliveryFrom': switch (settings.freeDeliveryFromCents) {
     final cents? => formatMoney(cents),
+    null => null,
+  },
+  // El aviso de arriba de la tienda, o null sin texto.
+  'notice': switch (settings.noticeText) {
+    final text? => {
+      'text': text,
+      'target': switch (settings.noticeTargetType) {
+        final type? => storeLinkJson(
+          type,
+          settings.noticeTargetId,
+          settings.noticeTargetSearch,
+        ),
+        null => null,
+      },
+    },
     null => null,
   },
   'updatedAt': settings.id == null

@@ -83,6 +83,9 @@ abstract final class Routes {
 
   /// Los códigos promocionales: con el permiso de las promociones.
   static const adminPromoCodes = '/admin/promociones/codigos';
+
+  /// Los banners de la portada (con promotions.manage, como Promociones).
+  static const adminBanners = '/admin/promociones/banners';
   static const adminVip = '/admin/clientes-vip';
 
   /// Los datos de la tienda: solo con `store.manage`.

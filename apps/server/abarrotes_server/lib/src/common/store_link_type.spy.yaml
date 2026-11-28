@@ -1,0 +1,15 @@
+### A dónde lleva un banner o el aviso de la tienda: siempre un lugar de la
+### tienda, nunca un enlace escrito a mano.
+enum: StoreLinkType
+serialized: byName
+values:
+  ### El catálogo de una categoría (con su id).
+  - category
+  ### El detalle de un producto (con su id).
+  - product
+  ### Los productos en promoción.
+  - promotions
+  ### El catálogo con una búsqueda (con su texto).
+  - search
+  ### El catálogo completo.
+  - catalog

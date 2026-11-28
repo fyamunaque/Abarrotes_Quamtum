@@ -13,6 +13,7 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:abarrotes_server/src/generated/protocol.dart' as _i1p9jj0z;
 import 'package:serverpod/serverpod.dart' as _is;
+import '../common/store_link_type.dart' as _if3e8vug;
 import '../users/user.dart' as _iqzoui01;
 
 /// Los datos de la tienda que ve el cliente (p. ej. al elegir recojo). Hay
@@ -36,6 +37,10 @@ abstract class StoreSettings
     int? deliveryRoadFactorPercent,
     this.deliveryZoneMeters,
     this.freeDeliveryFromCents,
+    this.noticeText,
+    this.noticeTargetType,
+    this.noticeTargetId,
+    this.noticeTargetSearch,
     DateTime? updatedAt,
     this.updatedByUserId,
     this.updatedBy,
@@ -61,6 +66,10 @@ abstract class StoreSettings
     int? deliveryRoadFactorPercent,
     int? deliveryZoneMeters,
     int? freeDeliveryFromCents,
+    String? noticeText,
+    _if3e8vug.StoreLinkType? noticeTargetType,
+    _is.UuidValue? noticeTargetId,
+    String? noticeTargetSearch,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -88,6 +97,18 @@ abstract class StoreSettings
           jsonSerialization['deliveryRoadFactorPercent'] as int?,
       deliveryZoneMeters: jsonSerialization['deliveryZoneMeters'] as int?,
       freeDeliveryFromCents: jsonSerialization['freeDeliveryFromCents'] as int?,
+      noticeText: jsonSerialization['noticeText'] as String?,
+      noticeTargetType: jsonSerialization['noticeTargetType'] == null
+          ? null
+          : _if3e8vug.StoreLinkType.fromJson(
+              (jsonSerialization['noticeTargetType'] as String),
+            ),
+      noticeTargetId: jsonSerialization['noticeTargetId'] == null
+          ? null
+          : _is.UuidValueJsonExtension.fromJson(
+              jsonSerialization['noticeTargetId'],
+            ),
+      noticeTargetSearch: jsonSerialization['noticeTargetSearch'] as String?,
       updatedAt: jsonSerialization['updatedAt'] == null
           ? null
           : _is.DateTimeJsonExtension.fromJson(jsonSerialization['updatedAt']),
@@ -151,6 +172,16 @@ abstract class StoreSettings
   /// gratis. Null: nunca.
   int? freeDeliveryFromCents;
 
+  /// El aviso de arriba de la tienda (opcional, hasta 120 caracteres) y a
+  /// dónde lleva, como los banners. Sin texto, no aparece.
+  String? noticeText;
+
+  _if3e8vug.StoreLinkType? noticeTargetType;
+
+  _is.UuidValue? noticeTargetId;
+
+  String? noticeTargetSearch;
+
   DateTime updatedAt;
 
   /// Quién lo editó por última vez.
@@ -180,6 +211,10 @@ abstract class StoreSettings
     int? deliveryRoadFactorPercent,
     int? deliveryZoneMeters,
     int? freeDeliveryFromCents,
+    String? noticeText,
+    _if3e8vug.StoreLinkType? noticeTargetType,
+    _is.UuidValue? noticeTargetId,
+    String? noticeTargetSearch,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -204,6 +239,11 @@ abstract class StoreSettings
       if (deliveryZoneMeters != null) 'deliveryZoneMeters': deliveryZoneMeters,
       if (freeDeliveryFromCents != null)
         'freeDeliveryFromCents': freeDeliveryFromCents,
+      if (noticeText != null) 'noticeText': noticeText,
+      if (noticeTargetType != null)
+        'noticeTargetType': noticeTargetType?.toJson(),
+      if (noticeTargetId != null) 'noticeTargetId': noticeTargetId?.toJson(),
+      if (noticeTargetSearch != null) 'noticeTargetSearch': noticeTargetSearch,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJson(),
@@ -230,6 +270,11 @@ abstract class StoreSettings
       if (deliveryZoneMeters != null) 'deliveryZoneMeters': deliveryZoneMeters,
       if (freeDeliveryFromCents != null)
         'freeDeliveryFromCents': freeDeliveryFromCents,
+      if (noticeText != null) 'noticeText': noticeText,
+      if (noticeTargetType != null)
+        'noticeTargetType': noticeTargetType?.toJson(),
+      if (noticeTargetId != null) 'noticeTargetId': noticeTargetId?.toJson(),
+      if (noticeTargetSearch != null) 'noticeTargetSearch': noticeTargetSearch,
       'updatedAt': updatedAt.toJson(),
       if (updatedByUserId != null) 'updatedByUserId': updatedByUserId?.toJson(),
       if (updatedBy != null) 'updatedBy': updatedBy?.toJsonForProtocol(),
@@ -283,6 +328,10 @@ class _StoreSettingsImpl extends StoreSettings {
     int? deliveryRoadFactorPercent,
     int? deliveryZoneMeters,
     int? freeDeliveryFromCents,
+    String? noticeText,
+    _if3e8vug.StoreLinkType? noticeTargetType,
+    _is.UuidValue? noticeTargetId,
+    String? noticeTargetSearch,
     DateTime? updatedAt,
     _is.UuidValue? updatedByUserId,
     _iqzoui01.User? updatedBy,
@@ -302,6 +351,10 @@ class _StoreSettingsImpl extends StoreSettings {
          deliveryRoadFactorPercent: deliveryRoadFactorPercent,
          deliveryZoneMeters: deliveryZoneMeters,
          freeDeliveryFromCents: freeDeliveryFromCents,
+         noticeText: noticeText,
+         noticeTargetType: noticeTargetType,
+         noticeTargetId: noticeTargetId,
+         noticeTargetSearch: noticeTargetSearch,
          updatedAt: updatedAt,
          updatedByUserId: updatedByUserId,
          updatedBy: updatedBy,
@@ -327,6 +380,10 @@ class _StoreSettingsImpl extends StoreSettings {
     int? deliveryRoadFactorPercent,
     Object? deliveryZoneMeters = _Undefined,
     Object? freeDeliveryFromCents = _Undefined,
+    Object? noticeText = _Undefined,
+    Object? noticeTargetType = _Undefined,
+    Object? noticeTargetId = _Undefined,
+    Object? noticeTargetSearch = _Undefined,
     DateTime? updatedAt,
     Object? updatedByUserId = _Undefined,
     Object? updatedBy = _Undefined,
@@ -354,6 +411,16 @@ class _StoreSettingsImpl extends StoreSettings {
       freeDeliveryFromCents: freeDeliveryFromCents is int?
           ? freeDeliveryFromCents
           : this.freeDeliveryFromCents,
+      noticeText: noticeText is String? ? noticeText : this.noticeText,
+      noticeTargetType: noticeTargetType is _if3e8vug.StoreLinkType?
+          ? noticeTargetType
+          : this.noticeTargetType,
+      noticeTargetId: noticeTargetId is _is.UuidValue?
+          ? noticeTargetId
+          : this.noticeTargetId,
+      noticeTargetSearch: noticeTargetSearch is String?
+          ? noticeTargetSearch
+          : this.noticeTargetSearch,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedByUserId: updatedByUserId is _is.UuidValue?
           ? updatedByUserId
@@ -442,6 +509,30 @@ class StoreSettingsUpdateTable extends _is.UpdateTable<StoreSettingsTable> {
         value,
       );
 
+  _is.ColumnValue<String, String> noticeText(String? value) => _is.ColumnValue(
+    table.noticeText,
+    value,
+  );
+
+  _is.ColumnValue<_if3e8vug.StoreLinkType, _if3e8vug.StoreLinkType>
+  noticeTargetType(_if3e8vug.StoreLinkType? value) => _is.ColumnValue(
+    table.noticeTargetType,
+    value,
+  );
+
+  _is.ColumnValue<_is.UuidValue, _is.UuidValue> noticeTargetId(
+    _is.UuidValue? value,
+  ) => _is.ColumnValue(
+    table.noticeTargetId,
+    value,
+  );
+
+  _is.ColumnValue<String, String> noticeTargetSearch(String? value) =>
+      _is.ColumnValue(
+        table.noticeTargetSearch,
+        value,
+      );
+
   _is.ColumnValue<DateTime, DateTime> updatedAt(DateTime value) =>
       _is.ColumnValue(
         table.updatedAt,
@@ -520,6 +611,23 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
       'freeDeliveryFromCents',
       this,
     );
+    noticeText = _is.ColumnString(
+      'noticeText',
+      this,
+    );
+    noticeTargetType = _is.ColumnEnum(
+      'noticeTargetType',
+      this,
+      _is.EnumSerialization.byName,
+    );
+    noticeTargetId = _is.ColumnUuid(
+      'noticeTargetId',
+      this,
+    );
+    noticeTargetSearch = _is.ColumnString(
+      'noticeTargetSearch',
+      this,
+    );
     updatedAt = _is.ColumnDateTime(
       'updatedAt',
       this,
@@ -573,6 +681,16 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
   /// gratis. Null: nunca.
   late final _is.ColumnInt freeDeliveryFromCents;
 
+  /// El aviso de arriba de la tienda (opcional, hasta 120 caracteres) y a
+  /// dónde lleva, como los banners. Sin texto, no aparece.
+  late final _is.ColumnString noticeText;
+
+  late final _is.ColumnEnum<_if3e8vug.StoreLinkType> noticeTargetType;
+
+  late final _is.ColumnUuid noticeTargetId;
+
+  late final _is.ColumnString noticeTargetSearch;
+
   late final _is.ColumnDateTime updatedAt;
 
   /// Quién lo editó por última vez.
@@ -610,6 +728,10 @@ class StoreSettingsTable extends _is.Table<_is.UuidValue?> {
     deliveryRoadFactorPercent,
     deliveryZoneMeters,
     freeDeliveryFromCents,
+    noticeText,
+    noticeTargetType,
+    noticeTargetId,
+    noticeTargetSearch,
     updatedAt,
     updatedByUserId,
   ];

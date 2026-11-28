@@ -13,7 +13,10 @@
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'package:serverpod/protocol.dart' as _isp;
 import 'package:serverpod/serverpod.dart' as _is;
+import 'banners/banner_placement.dart' as _irrwx3hd;
+import 'banners/store_banner.dart' as _irvbp6fj;
 import 'categories/category.dart' as _iwxpkdmg;
+import 'common/store_link_type.dart' as _ikgd1kpf;
 import 'inventory/inventory_movement.dart' as _i976ojya;
 import 'inventory/movement_type.dart' as _i0rwgybl;
 import 'orders/delivery_fee_offer.dart' as _iay0gflk;
@@ -56,7 +59,10 @@ import 'users/customer_address.dart' as _i0mol2w5;
 import 'users/device_token.dart' as _ir35tcw0;
 import 'users/user.dart' as _ih6cb19o;
 import 'vip/vip_customer.dart' as _i4hmll1q;
+export 'banners/banner_placement.dart';
+export 'banners/store_banner.dart';
 export 'categories/category.dart';
+export 'common/store_link_type.dart';
 export 'inventory/inventory_movement.dart';
 export 'inventory/movement_type.dart';
 export 'orders/delivery_fee_offer.dart';
@@ -173,6 +179,130 @@ class Protocol extends _is.DatabaseSerializationManager {
             _isp.IndexElementDefinition(
               type: _isp.IndexElementDefinitionType.column,
               definition: 'createdAt',
+            ),
+          ],
+          type: 'btree',
+          isUnique: false,
+          isPrimary: false,
+        ),
+      ],
+      managed: true,
+    ),
+    _isp.TableDefinition(
+      name: 'banners',
+      dartName: 'StoreBanner',
+      schema: 'public',
+      module: 'abarrotes',
+      columns: [
+        _isp.ColumnDefinition(
+          name: 'id',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: false,
+          dartType: 'UuidValue?',
+          columnDefault: 'random_v7',
+        ),
+        _isp.ColumnDefinition(
+          name: 'name',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'String',
+        ),
+        _isp.ColumnDefinition(
+          name: 'placement',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:BannerPlacement',
+        ),
+        _isp.ColumnDefinition(
+          name: 'desktopImageUrl',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'phoneImageUrl',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'targetType',
+          columnType: _isp.ColumnType.text,
+          isNullable: false,
+          dartType: 'protocol:StoreLinkType',
+        ),
+        _isp.ColumnDefinition(
+          name: 'targetId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'targetSearch',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'startDate',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'endDate',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: true,
+          dartType: 'DateTime?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'active',
+          columnType: _isp.ColumnType.boolean,
+          isNullable: false,
+          dartType: 'bool',
+          columnDefault: 'false',
+        ),
+        _isp.ColumnDefinition(
+          name: 'position',
+          columnType: _isp.ColumnType.bigint,
+          isNullable: false,
+          dartType: 'int',
+          columnDefault: '0',
+        ),
+        _isp.ColumnDefinition(
+          name: 'createdAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updatedAt',
+          columnType: _isp.ColumnType.timestampWithoutTimeZone,
+          isNullable: false,
+          dartType: 'DateTime',
+          columnDefault: 'now',
+        ),
+        _isp.ColumnDefinition(
+          name: 'updatedByUserId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+      ],
+      foreignKeys: [],
+      indexes: [
+        _isp.IndexDefinition(
+          indexName: 'banners_placement_position_idx',
+          tableSpace: null,
+          elements: [
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'placement',
+            ),
+            _isp.IndexElementDefinition(
+              type: _isp.IndexElementDefinitionType.column,
+              definition: 'position',
             ),
           ],
           type: 'btree',
@@ -2716,6 +2846,30 @@ class Protocol extends _is.DatabaseSerializationManager {
           dartType: 'int?',
         ),
         _isp.ColumnDefinition(
+          name: 'noticeText',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'noticeTargetType',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'protocol:StoreLinkType?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'noticeTargetId',
+          columnType: _isp.ColumnType.uuid,
+          isNullable: true,
+          dartType: 'UuidValue?',
+        ),
+        _isp.ColumnDefinition(
+          name: 'noticeTargetSearch',
+          columnType: _isp.ColumnType.text,
+          isNullable: true,
+          dartType: 'String?',
+        ),
+        _isp.ColumnDefinition(
           name: 'updatedAt',
           columnType: _isp.ColumnType.timestampWithoutTimeZone,
           isNullable: false,
@@ -3028,8 +3182,17 @@ class Protocol extends _is.DatabaseSerializationManager {
       }
     }
 
+    if (t == _irrwx3hd.BannerPlacement) {
+      return _irrwx3hd.BannerPlacement.fromJson(data) as T;
+    }
+    if (t == _irvbp6fj.StoreBanner) {
+      return _irvbp6fj.StoreBanner.fromJson(data) as T;
+    }
     if (t == _iwxpkdmg.Category) {
       return _iwxpkdmg.Category.fromJson(data) as T;
+    }
+    if (t == _ikgd1kpf.StoreLinkType) {
+      return _ikgd1kpf.StoreLinkType.fromJson(data) as T;
     }
     if (t == _i976ojya.InventoryMovement) {
       return _i976ojya.InventoryMovement.fromJson(data) as T;
@@ -3157,8 +3320,19 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (t == _i4hmll1q.VipCustomer) {
       return _i4hmll1q.VipCustomer.fromJson(data) as T;
     }
+    if (t == _is.getType<_irrwx3hd.BannerPlacement?>()) {
+      return (data != null ? _irrwx3hd.BannerPlacement.fromJson(data) : null)
+          as T;
+    }
+    if (t == _is.getType<_irvbp6fj.StoreBanner?>()) {
+      return (data != null ? _irvbp6fj.StoreBanner.fromJson(data) : null) as T;
+    }
     if (t == _is.getType<_iwxpkdmg.Category?>()) {
       return (data != null ? _iwxpkdmg.Category.fromJson(data) : null) as T;
+    }
+    if (t == _is.getType<_ikgd1kpf.StoreLinkType?>()) {
+      return (data != null ? _ikgd1kpf.StoreLinkType.fromJson(data) : null)
+          as T;
     }
     if (t == _is.getType<_i976ojya.InventoryMovement?>()) {
       return (data != null ? _i976ojya.InventoryMovement.fromJson(data) : null)
@@ -3525,7 +3699,10 @@ class Protocol extends _is.DatabaseSerializationManager {
 
   static String? getClassNameForType(Type type) {
     return switch (type) {
+      _irrwx3hd.BannerPlacement => 'BannerPlacement',
+      _irvbp6fj.StoreBanner => 'StoreBanner',
       _iwxpkdmg.Category => 'Category',
+      _ikgd1kpf.StoreLinkType => 'StoreLinkType',
       _i976ojya.InventoryMovement => 'InventoryMovement',
       _i0rwgybl.MovementType => 'MovementType',
       _iay0gflk.DeliveryFeeOffer => 'DeliveryFeeOffer',
@@ -3582,8 +3759,14 @@ class Protocol extends _is.DatabaseSerializationManager {
     }
 
     switch (data) {
+      case _irrwx3hd.BannerPlacement():
+        return 'BannerPlacement';
+      case _irvbp6fj.StoreBanner():
+        return 'StoreBanner';
       case _iwxpkdmg.Category():
         return 'Category';
+      case _ikgd1kpf.StoreLinkType():
+        return 'StoreLinkType';
       case _i976ojya.InventoryMovement():
         return 'InventoryMovement';
       case _i0rwgybl.MovementType():
@@ -3682,8 +3865,17 @@ class Protocol extends _is.DatabaseSerializationManager {
     if (dataClassName is! String) {
       return super.deserializeByClassName(data);
     }
+    if (dataClassName == 'BannerPlacement') {
+      return deserialize<_irrwx3hd.BannerPlacement>(data['data']);
+    }
+    if (dataClassName == 'StoreBanner') {
+      return deserialize<_irvbp6fj.StoreBanner>(data['data']);
+    }
     if (dataClassName == 'Category') {
       return deserialize<_iwxpkdmg.Category>(data['data']);
+    }
+    if (dataClassName == 'StoreLinkType') {
+      return deserialize<_ikgd1kpf.StoreLinkType>(data['data']);
     }
     if (dataClassName == 'InventoryMovement') {
       return deserialize<_i976ojya.InventoryMovement>(data['data']);
@@ -3827,6 +4019,8 @@ class Protocol extends _is.DatabaseSerializationManager {
       }
     }
     switch (t) {
+      case _irvbp6fj.StoreBanner:
+        return _irvbp6fj.StoreBanner.t;
       case _iwxpkdmg.Category:
         return _iwxpkdmg.Category.t;
       case _i976ojya.InventoryMovement:
