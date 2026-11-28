@@ -165,8 +165,48 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
 
-    expect(find.text('Compra mínima S/ 50'), findsOneWidget);
+    // El vale se quita, con su aviso (la compra mínima se ve en la lista de
+    // vales).
+    expect(
+      find.text(
+        'Quitamos el vale "S/ 10 menos": ya no sirve para este carrito.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Vale: S/ 10 menos'), findsNothing);
+  });
+
+  testWidgets('si el vale deja de servir, se quita y no vuelve solo', (
+    tester,
+  ) async {
+    await pumpCart(tester, rices: 3, offers: [tenOff]);
+    await choose(tester, 'S/ 10 menos');
+    expect(find.text('Vale: S/ 10 menos'), findsOneWidget);
+
+    // Con un solo arroz, no llega a la compra mínima: se quita, con aviso.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Quitar uno').first);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Quitamos el vale "S/ 10 menos": ya no sirve para este carrito.',
+      ),
+      findsOneWidget,
+    );
+
+    // Vuelve a llegar a la compra mínima: el vale no se aplica solo.
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byTooltip('Agregar uno').first);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Vale: S/ 10 menos'), findsNothing);
+    expect(orders.quoteVoucherIds.last, isNull);
+    expect(find.text('Usar un vale'), findsOneWidget);
   });
 
   testWidgets('el pedido manda voucherId', (tester) async {
