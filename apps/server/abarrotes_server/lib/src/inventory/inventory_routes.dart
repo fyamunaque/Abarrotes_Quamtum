@@ -168,7 +168,8 @@ MovementInput _readMovement(Object? json) {
 }
 
 /// Body de POST /inventory/receipts: `{reference?, items: [{sku, quantity}],
-/// dryRun}`, de 1 a 500 ítems y cada SKU una vez.
+/// dryRun}`, de 1 a 500 ítems, cada SKU una vez y cantidades de 1 a
+/// [_maxQuantity], el tope de un movimiento suelto.
 ({String? reference, List<ReceiptItem> items, bool dryRun}) _readReceipt(
   Object? json,
 ) {
@@ -192,7 +193,7 @@ MovementInput _readMovement(Object? json) {
     for (final item in readers ?? const <InputReader>[])
       (
         sku: item.text('sku', maxLength: 50),
-        quantity: item.integer('quantity', min: 1),
+        quantity: item.integer('quantity', min: 1, max: _maxQuantity),
       ),
   ];
   final seen = <String>{};

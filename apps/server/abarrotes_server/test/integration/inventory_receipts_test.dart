@@ -248,7 +248,18 @@ void main() {
           ],
           'dryRun': true,
         }),
-        ['items[0].quantity debe ser mayor o igual a 1'],
+        ['items[0].quantity debe estar entre 1 y 1000000'],
+      );
+      // El mismo tope que un movimiento suelto: un cero de más en el Excel
+      // no carga millones de unidades.
+      expect(
+        await messageOf({
+          'items': [
+            {'sku': '1001', 'quantity': 1000001},
+          ],
+          'dryRun': true,
+        }),
+        ['items[0].quantity debe estar entre 1 y 1000000'],
       );
       expect(
         await messageOf({
