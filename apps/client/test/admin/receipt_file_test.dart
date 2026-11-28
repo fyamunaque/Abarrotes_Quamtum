@@ -145,6 +145,9 @@ void main() {
       ['1005', 'doce'],
       ['1006', ' 7 '],
       ['1007', null],
+      ['1008', 1000000],
+      // Un cero de más: el mismo tope que un movimiento suelto.
+      ['1009', 10000000],
     ]);
 
     expect(lines(parse), [
@@ -159,6 +162,11 @@ void main() {
         7,
         [7],
       ],
+      [
+        '1008',
+        1000000,
+        [9],
+      ],
     ]);
     const message = 'La cantidad tiene que ser un número entero mayor que 0';
     expect(parse.problems, [
@@ -167,6 +175,27 @@ void main() {
       (row: 5, message: message),
       (row: 6, message: message),
       (row: 8, message: message),
+      (row: 10, message: 'La cantidad no puede pasar de 1000000'),
+    ]);
+  });
+
+  test('un código repetido que suma más de 1000000', () {
+    final parse = read([
+      ['Código', 'Cantidad'],
+      ['1001', 600000],
+      ['1002', 5],
+      ['1001', 500000],
+    ]);
+
+    expect(lines(parse), [
+      [
+        '1002',
+        5,
+        [3],
+      ],
+    ]);
+    expect(parse.problems, [
+      (row: 4, message: 'Sumando sus filas, el código 1001 pasa de 1000000'),
     ]);
   });
 

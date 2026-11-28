@@ -46,6 +46,9 @@ class ExcelReceiptFileReader implements ReceiptFileReader {
   static const maxBytes = 5 * 1024 * 1024;
   static const maxProducts = 500;
 
+  /// El tope de una línea, el mismo que el de un movimiento suelto.
+  static const maxQuantity = 1000000;
+
   /// Hasta qué fila se buscan los títulos (las guías traen un encabezado).
   static const _headerRows = 10;
 
@@ -57,6 +60,7 @@ class ExcelReceiptFileReader implements ReceiptFileReader {
 
   static const _badQuantity =
       'La cantidad tiene que ser un número entero mayor que 0';
+  static const _tooMany = 'La cantidad no puede pasar de $maxQuantity';
 
   @override
   ReceiptParse read(List<int> bytes, {required String fileName}) {
@@ -91,6 +95,17 @@ class ExcelReceiptFileReader implements ReceiptFileReader {
         quantity: (previous?.quantity ?? 0) + quantity,
         rows: [...?previous?.rows, excelRow],
       );
+    }
+
+    // Un código repetido cuyas filas, sumadas, pasan del tope.
+    for (final MapEntry(key: sku, value: line) in [...bySku.entries]) {
+      if (line.quantity > maxQuantity) {
+        bySku.remove(sku);
+        problems.add((
+          row: line.rows.last,
+          message: 'Sumando sus filas, el código $sku pasa de $maxQuantity',
+        ));
+      }
     }
 
     if (bySku.length > maxProducts) {
@@ -184,7 +199,9 @@ class ExcelReceiptFileReader implements ReceiptFileReader {
     if (sku.length > _maxSkuLength) {
       return 'No hay un producto con el código $sku';
     }
-    if (_quantity(quantity) == null) return _badQuantity;
+    final count = _quantity(quantity);
+    if (count == null) return _badQuantity;
+    if (count > maxQuantity) return _tooMany;
     return null;
   }
 
