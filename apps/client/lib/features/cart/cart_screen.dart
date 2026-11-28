@@ -7,10 +7,12 @@ import '../../cart/cart.dart';
 import '../../cart/cart_address_provider.dart';
 import '../../cart/cart_provider.dart';
 import '../../cart/cart_quote_provider.dart';
+import '../../cart/cart_voucher_provider.dart';
 import '../../cart/checkout_provider.dart';
 import '../../common/money.dart';
 import '../../orders/fulfillment.dart';
 import '../../orders/order.dart';
+import '../../orders/quote.dart';
 import '../../rewards/rewards_providers.dart';
 import '../../router/routes.dart';
 import '../../session/session.dart';
@@ -60,6 +62,55 @@ class CartScreen extends ConsumerStatefulWidget {
 
 class _CartScreenState extends ConsumerState<CartScreen> {
   final _addressField = GlobalKey();
+
+  /// El nombre del vale elegido, de la última cotización que lo aplicó.
+  String? _voucherName;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(
+      cartQuoteProvider,
+      (_, quoted) => _dropUnusableVoucher(quoted),
+      fireImmediately: true,
+    );
+  }
+
+  /// Si la cotización del carrito de ahora no pudo aplicar el vale elegido
+  /// (p. ej. ya no llega a la compra mínima), lo quita, con un aviso: así no
+  /// se vuelve a aplicar solo si el carrito cambia otra vez.
+  void _dropUnusableVoucher(AsyncValue<Quote?> quoted) {
+    if (quoted.isLoading || quoted.hasError) return;
+    final chosen = ref.read(cartVoucherProvider);
+    final quote = quoteFor(
+      ref.read(cartProvider),
+      quoted.value,
+      owner: quoteOwner(ref.read(sessionProvider)),
+    );
+    if (chosen == null || quote == null) return;
+    if (quote.voucher case final applied?) {
+      // Para nombrarlo si después deja de servir (ya no viene en la lista).
+      if (applied.id == chosen) _voucherName = applied.name;
+      return;
+    }
+    final name = _voucherName;
+    // Fuera del armado de la pantalla: cambiar el vale la vuelve a armar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || ref.read(cartVoucherProvider) != chosen) return;
+      ref.read(cartVoucherProvider.notifier).choose(null);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              name == null
+                  ? 'Quitamos tu vale: ya no sirve para este carrito.'
+                  : 'Quitamos el vale "$name": ya no sirve para este carrito.',
+            ),
+          ),
+        );
+    });
+  }
 
   /// Hace el pedido; a domicilio, a la dirección que muestra el carrito. Sin
   /// ninguna guardada, no lo manda: dice que falta y lleva la pantalla
