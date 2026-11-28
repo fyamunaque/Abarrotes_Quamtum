@@ -69,7 +69,10 @@ class FormActions extends StatelessWidget {
   });
 
   final String submitLabel;
-  final VoidCallback onSubmit;
+
+  /// Null: la acción principal queda apagada (p. ej. hasta que haya algo
+  /// que guardar).
+  final VoidCallback? onSubmit;
 
   /// Mientras se guarda: los botones se apagan y el principal muestra el
   /// progreso.
