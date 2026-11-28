@@ -2793,11 +2793,17 @@ class FakeAddressRepository implements AddressRepository {
         isDefault: isDefault ?? a.isDefault,
       );
 
+  /// Si está, `list` espera a que se complete (para verla cargando).
+  Completer<void>? listGate;
+
   @override
-  Future<List<CustomerAddress>> list() async => [
-    ...saved.where((a) => a.isDefault),
-    ...saved.reversed.where((a) => !a.isDefault),
-  ];
+  Future<List<CustomerAddress>> list() async {
+    if (listGate case final gate?) await gate.future;
+    return [
+      ...saved.where((a) => a.isDefault),
+      ...saved.reversed.where((a) => !a.isDefault),
+    ];
+  }
 
   @override
   Future<CustomerAddress> create(CustomerAddress address) async {
