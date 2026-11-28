@@ -2628,12 +2628,17 @@ class FakeLocationRepository implements LocationRepository {
 
   GeoPoint? point;
 
+  /// Si está, `current` espera a que se complete (el GPS tardando).
+  Completer<void>? gate;
+
   @override
-  Future<GeoPoint> current() async =>
-      point ??
-      (throw const LocationUnavailable(
-        'No pudimos leer tu ubicación: revisa el permiso de ubicación',
-      ));
+  Future<GeoPoint> current() async {
+    if (gate case final gate?) await gate.future;
+    return point ??
+        (throw const LocationUnavailable(
+          'No pudimos leer tu ubicación: revisa el permiso de ubicación',
+        ));
+  }
 }
 
 /// Los enlaces que se abrieron, sin abrir nada.

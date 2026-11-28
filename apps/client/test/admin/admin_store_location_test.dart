@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neils/location/location_providers.dart';
@@ -48,6 +50,33 @@ void main() {
 
   Future<void> save(WidgetTester tester) =>
       tapAndSettle(tester, find.text('Guardar cambios'));
+
+  testWidgets('salir de Tienda mientras el GPS busca no rompe nada', (
+    tester,
+  ) async {
+    location.gate = Completer<void>();
+    final (_, router) = await pumpPanel(
+      tester,
+      at: '/admin/tienda',
+      role: UserRole.admin,
+      overrides: [
+        storeRepositoryProvider.overrideWithValue(store),
+        locationRepositoryProvider.overrideWithValue(location),
+      ],
+    );
+    final gps = find.text('Usar la ubicación de este dispositivo');
+    await tester.ensureVisible(gps);
+    await tester.tap(gps);
+    await tester.pump();
+
+    // Se va antes de que llegue la ubicación.
+    router.go('/admin');
+    await tester.pumpAndSettle();
+    location.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('pega las coordenadas y las guarda', (tester) async {
     await pumpStore(tester);
