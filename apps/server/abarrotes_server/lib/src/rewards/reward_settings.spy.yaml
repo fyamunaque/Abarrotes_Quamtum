@@ -1,0 +1,26 @@
+### La configuración de las recompensas. Hay un solo registro: singleton es
+### siempre true y su índice único no deja crear otro.
+class: RewardSettings
+table: reward_settings
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  singleton: bool, default=true
+  ### Encendido, la tienda muestra las recompensas y se ganan y canjean
+  ### puntos. Apagado, el saldo se conserva y los vales ya dados sirven.
+  enabled: bool, default=false
+  ### Meses sin actividad para que venza todo el saldo (de 1 a 60). Null:
+  ### nunca vence. Sin valor por defecto en el modelo (con uno, el null no se
+  ### podría guardar): sin fila guardada, RewardLedger.settings usa 12.
+  inactivityMonths: int?
+  ### El multiplicador de los VIP, en porcentaje (de 100 a 500): 150 es ×1,5.
+  vipMultiplierPercent: int, default=100
+  ### Cómo se llaman los puntos para el cliente, en plural.
+  pointsName: String, default='puntos'
+  updatedAt: DateTime, default=now
+  ### Quién la editó por última vez.
+  updatedByUserId: UuidValue?
+  updatedBy: User?, relation(field=updatedByUserId, onDelete=SetNull, onUpdate=Cascade)
+indexes:
+  reward_settings_singleton_idx:
+    fields: singleton
+    unique: true

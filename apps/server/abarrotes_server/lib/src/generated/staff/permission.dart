@@ -30,7 +30,16 @@ enum Permission implements _is.SerializableModel {
   statsView,
   customersView,
   staffManage,
-  storeManage;
+  storeManage,
+
+  /// Las recompensas: ver el resumen, los clientes, sus saldos y sus vales.
+  rewardsView,
+
+  /// Buscar y entregar vales de premios en tienda.
+  rewardsDeliver,
+
+  /// Reglas, catálogo, configuración, ajustes de puntos y anular vales.
+  rewardsManage;
 
   static Permission fromJson(String name) {
     switch (name) {
@@ -62,6 +71,12 @@ enum Permission implements _is.SerializableModel {
         return Permission.staffManage;
       case 'storeManage':
         return Permission.storeManage;
+      case 'rewardsView':
+        return Permission.rewardsView;
+      case 'rewardsDeliver':
+        return Permission.rewardsDeliver;
+      case 'rewardsManage':
+        return Permission.rewardsManage;
       default:
         throw ArgumentError(
           'Value "$name" cannot be converted to "Permission"',

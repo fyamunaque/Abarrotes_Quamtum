@@ -1,0 +1,32 @@
+### Una regla que da puntos. Cada tipo usa sus campos (ver RewardRuleType);
+### las fechas son días de la tienda (America/Lima), como las promociones:
+### [inicio 00:00, día siguiente al fin 00:00).
+class: RewardRule
+table: reward_rules
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  name: String
+  type: RewardRuleType
+  active: bool, default=true
+  startDate: DateTime?
+  endDate: DateTime?
+  ### purchase y los extras: X puntos por cada S/ Y (en céntimos).
+  pointsPerStep: int?
+  stepCents: int?
+  ### purchase: el total mínimo, en céntimos.
+  minPurchaseCents: int?
+  ### productBonus: el producto.
+  product: Product?, relation(optional, onDelete=Restrict, onUpdate=Cascade)
+  ### categoryBonus: la categoría.
+  category: Category?, relation(optional, onDelete=Restrict, onUpdate=Cascade)
+  ### Los extras: puntos por unidad (en lugar del par pointsPerStep/stepCents).
+  pointsPerUnit: int?
+  ### campaign: el multiplicador en porcentaje (200 es ×2).
+  multiplierPercent: int?
+  ### milestone: qué hito y cuántos puntos.
+  milestone: RewardMilestone?
+  points: int?
+  ### referral: puntos para quien invita y para el invitado.
+  inviterPoints: int?
+  inviteePoints: int?
+  createdAt: DateTime, default=now

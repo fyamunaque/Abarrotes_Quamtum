@@ -35,6 +35,13 @@ import 'src/promotions/promotions_service.dart';
 import 'src/push/fcm_push_sender.dart';
 import 'src/push/google_access_tokens.dart';
 import 'src/push/push_sender.dart';
+import 'src/rewards/reward_ledger.dart';
+import 'src/rewards/rewards_account_events.dart';
+import 'src/rewards/rewards_admin_service.dart';
+import 'src/rewards/rewards_order_events.dart';
+import 'src/rewards/rewards_push.dart';
+import 'src/rewards/rewards_routes.dart';
+import 'src/rewards/rewards_service.dart';
 import 'src/stats/providers/expiring_products_report_provider.dart';
 import 'src/stats/providers/fulfillment_report_provider.dart';
 import 'src/stats/providers/low_stock_report_provider.dart';
@@ -46,6 +53,7 @@ import 'src/stats/stats_routes.dart';
 import 'src/store/store_routes.dart';
 import 'src/store/store_settings_service.dart';
 import 'src/users/users_routes.dart';
+import 'src/users/users_service.dart';
 import 'src/vip/vip_promotion_announcer.dart';
 import 'src/vip/vip_routes.dart';
 import 'src/vip/vip_service.dart';
@@ -88,6 +96,8 @@ void run(List<String> args) async {
   // usar. Un segmento nuevo es una regla más en esta lista.
   const vips = VipService();
   const shoppers = VipShopperResolver(vips);
+  // Las recompensas: un solo libro de puntos para todo el servidor.
+  final ledger = RewardLedger();
   final promotions = PromotionsService(
     audienceRules: const [
       EveryoneAudienceRule(),
@@ -119,7 +129,13 @@ void run(List<String> args) async {
   );
 
   // Un dominio por bloque de rutas.
-  addUsersRoutes(pod.webServer, guards: guards, shoppers: shoppers);
+  addUsersRoutes(
+    pod.webServer,
+    guards: guards,
+    shoppers: shoppers,
+    // Crear la cuenta y completarla dan sus hitos de recompensas.
+    users: UsersService(events: RewardsAccountEvents(ledger: ledger)),
+  );
   addRoutes(pod.webServer, [
     ...categoriesRoutes(CategoriesService(), guards),
     ...storeRoutes(const StoreSettingsService(), guards),
@@ -136,11 +152,25 @@ void run(List<String> args) async {
         pricing: promotions,
         // Cada cambio de estado se avisa por push al cliente.
         notifier: PushOrderStatusNotifier(sender: push, run: pod.withSession),
+        // Un pedido entregado da puntos de recompensas.
+        events: RewardsOrderEvents(
+          ledger: ledger,
+          vips: vips,
+          push: RewardsPush(sender: push, run: pod.withSession),
+        ),
       ),
       guards,
       shoppers: shoppers,
     ),
     ...vipRoutes(vips, guards),
+    ...rewardsRoutes(
+      RewardsService(ledger: ledger, vips: vips),
+      guards,
+      admin: RewardsAdminService(
+        ledger: ledger,
+        audit: const DbAuditLogRepository(),
+      ),
+    ),
     ...staffRoutes(
       roles: const RolesService(),
       staff: const StaffService(),

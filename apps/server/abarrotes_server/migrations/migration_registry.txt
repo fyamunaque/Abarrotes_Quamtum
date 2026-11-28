@@ -20,3 +20,5 @@
 20261102232249740-codigos-promocionales
 20261104012650884-indices-de-codigos
 20261106180327464-fotos-de-categorias
+20261113172025924-recompensas-puntos
+20261113172853564-recompensas-vencimiento

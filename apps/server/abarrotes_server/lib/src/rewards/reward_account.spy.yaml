@@ -1,0 +1,24 @@
+### Los puntos de un cliente: su saldo (lo que suman sus movimientos), su
+### última actividad (para el vencimiento) y su código para invitar. Se crea
+### la primera vez que hace falta (RewardLedger.account).
+class: RewardAccount
+table: reward_accounts
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  user: User?, relation(onDelete=Restrict, onUpdate=Cascade)
+  balance: int, default=0
+  ### El último movimiento que no fue un vencimiento.
+  lastActivityAt: DateTime
+  ### 8 caracteres sin 0/O/1/I: lo comparte para invitar.
+  referralCode: String
+  ### Quién lo invitó: se elige una vez, antes de su primer pedido.
+  referredByUserId: UuidValue?
+  referredBy: User?, relation(field=referredByUserId, onDelete=Restrict, onUpdate=Cascade)
+  createdAt: DateTime, default=now
+indexes:
+  reward_accounts_user_idx:
+    fields: userId
+    unique: true
+  reward_accounts_referral_code_idx:
+    fields: referralCode
+    unique: true

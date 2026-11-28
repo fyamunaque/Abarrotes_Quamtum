@@ -31,8 +31,9 @@ Desde VS Code se levanta todo sin escribirlos: ver `docs/VSCODE.md`.
    ```
 
 4. **Datos de ejemplo**: el catálogo (9 categorías) con sus fotos, 40 pedidos de los últimos
-   30 días y productos en las alertas. Si la base ya tiene algo, completa lo que falta, también
-   las fotos de los productos de ejemplo que no tienen una.
+   30 días, productos en las alertas y las recompensas encendidas (10 puntos por cada S/ 100,
+   50 por el primer pedido y 100 a cada uno por un referido). Si la base ya tiene algo, completa
+   lo que falta, también las fotos de los productos de ejemplo que no tienen una.
 
    ```powershell
    cd apps\server\abarrotes_server; dart run bin/seed_dev.dart
@@ -127,6 +128,14 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    camino", con el código de entrega en grande. En el panel, **Marcar entregado** pide ese
    código, como lo haría el repartidor (con la cuenta admin, también se puede entregar sin
    código, con el motivo).
+   - Ya entregado, en **Mis pedidos** dice "Ganaste N puntos" (10 por cada S/ 100) y, si es el
+     primer pedido de la cuenta, el historial suma 50 más.
+   - En el menú (teléfono) o en "Mi cuenta", **Mis recompensas**: el saldo, cuándo vence, el
+     código para invitar con "Copiar" y el historial. Antes de pedir, el ticket del carrito ya decía
+     cuántos puntos iba a dar.
+   - En el panel, **Recompensas**: el resumen del mes, las reglas (crear una campaña de puntos
+     dobles con sus fechas), los clientes (abrir uno y **Dar o quitar puntos** con un motivo) y la
+     configuración.
 6. **Categorías:** subir la foto de una y escribirle una descripción; en la tienda, la tarjeta de
    "Nuestras categorías" y el encabezado del catálogo filtrado ya la muestran.
 7. **Productos:**

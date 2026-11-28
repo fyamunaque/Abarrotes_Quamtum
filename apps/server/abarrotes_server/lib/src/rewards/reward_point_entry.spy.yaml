@@ -1,0 +1,29 @@
+### Un movimiento del libro de puntos: el saldo de la cuenta es la suma de
+### los suyos. idempotencyKey (única) evita repetir lo automático: un pedido
+### ("order:<id>"), un hito ("milestone:<hito>:<cliente>") o un referido
+### ("referral:<invitado>:<rol>"). Lo manual (ajustes, vencimientos) va sin.
+class: RewardPointEntry
+table: reward_point_entries
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  user: User?, relation(onDelete=Restrict, onUpdate=Cascade)
+  ### Positivo al ganar o devolver; negativo al canjear, vencer o quitar.
+  points: int
+  kind: RewardEntryKind
+  ### La regla que dio los puntos, si fue una.
+  rule: RewardRule?, relation(optional, onDelete=Restrict, onUpdate=Cascade)
+  ### El pedido que dio los puntos (sin relación: pedidos no depende de
+  ### recompensas).
+  orderId: UuidValue?
+  ### Quién hizo el ajuste.
+  staffEmail: String?
+  ### El motivo de un ajuste.
+  reason: String?
+  idempotencyKey: String?
+  createdAt: DateTime, default=now
+indexes:
+  reward_point_entries_key_idx:
+    fields: idempotencyKey
+    unique: true
+  reward_point_entries_user_idx:
+    fields: userId, createdAt

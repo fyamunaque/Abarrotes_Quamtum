@@ -259,6 +259,19 @@ promoción como días de Lima. Lo único distinto: los enums van como en los mod
 | `GET /vip-customers` | `vip.view` | Paginado, por correo. Cada uno con `email`, `active`, `createdAt`, `addedBy {id, name, email}` y `hasAccount` (si ese correo ya tiene cuenta). Filtros: `search` (en el correo) e `includeInactive=true` (también los dados de baja). |
 | `POST /vip-customers` | `vip.manage` | `{emails: [...]}` (de 1 a 500). Normaliza (minúsculas, sin espacios), valida el formato e ignora los repetidos. Responde 200 con `{added, duplicates, invalid}`. Un correo dado de baja que vuelve se reactiva y cuenta en `added`. |
 | `DELETE /vip-customers/:id` | `vip.manage` | Baja lógica (`active: false`): queda quién lo agregó y cuándo. Devuelve el VIP. |
+| `GET /rewards/me` | cuenta | Las recompensas del cliente: `{enabled, pointsName, balance, expiresAt, referralCode, canSetReferrer, vipMultiplier}`. Crea su cuenta de puntos la primera vez (con su código para invitar), aplica el vencimiento y, si ya tiene celular y DNI, le da el hito de cuenta completa. |
+| `GET /rewards/me/entries` | cuenta | Su historial paginado (`{data, meta}`), el más nuevo primero: `{id, points, kind, reason, orderNumber, createdAt}`. |
+| `POST /rewards/me/referrer` | cuenta | `{code}`: quién lo invitó. Una sola vez, antes de su primer pedido; 400 con un código que no existe, el propio o un referido mutuo; 409 si ya tiene o si ya pidió. |
+| `GET /rewards/settings` | `rewards.view` | `{enabled, inactivityMonths, vipMultiplierPercent, pointsName}`. Sin guardar, la de por defecto: apagada y 12 meses. |
+| `PATCH /rewards/settings` | `rewards.manage` | Lo que no viene queda igual. `inactivityMonths` de 1 a 60, o `null` (nunca vence); `vipMultiplierPercent` de 100 a 500; `pointsName` hasta 30 caracteres. Queda en la bitácora. |
+| `GET /rewards/rules` | `rewards.view` | Las reglas, las más nuevas primero, con `used` (ya dieron puntos). Fechas como días de la tienda y montos (`step`, `minPurchase`) en soles. |
+| `POST /rewards/rules` | `rewards.manage` | `type` y los campos de su tipo (ver "Recompensas"); un campo de otro tipo es 400. Los montos llegan como número. |
+| `PATCH /rewards/rules/:id` | `rewards.manage` | Los campos de su tipo (el tipo no cambia); un campo opcional en `null` se borra. |
+| `DELETE /rewards/rules/:id` | `rewards.manage` | 204; 409 si ya dio puntos (se apaga con `active: false`). |
+| `GET /rewards/customers` | `rewards.view` | Paginado, por nombre, con `search` (nombre o correo): `{userId, name, email, balance, expiresAt}`. |
+| `GET /rewards/customers/:userId` | `rewards.view` | Su cuenta (`balance`, `expiresAt`, `referralCode`) y sus últimos 20 movimientos (`entries`). |
+| `POST /rewards/customers/:userId/adjustments` | `rewards.manage` | `{points, reason}`: dar o quitar puntos (de −100 000 a 100 000, sin 0) con un motivo de 5 a 200 caracteres. 409 si el saldo quedaría negativo. Queda en la bitácora. Responde como el GET del cliente. |
+| `GET /rewards/summary` | `rewards.view` | Lo del mes de la tienda: `{earned, redeemed, expired, adjusted}` (`adjusted` es el neto). |
 | `POST /inventory/movements` | `inventory.adjust` | `{productId, type, quantity, reason?}` con `type` igual a `incoming`, `outgoing` o `adjustment`. Actualiza `currentStock` y registra el movimiento a nombre de quien lo hace, en una sola transacción. Responde el movimiento con el stock nuevo. |
 | `GET /inventory/movements` | `inventory.view` | Historial paginado, el más reciente primero, cada uno con el pedido que lo originó (`order: {id, number}`, o null si se registró a mano). Filtros, que se combinan: `productId` (404 si el producto no existe), `origin` (`orders`: la salida de un pedido o su devolución al cancelarlo; `manual`: los que se registran en el panel), `categoryId`, `search` (el nombre o el SKU del producto, sin importar mayúsculas, y si es un número, también el N.º del pedido), `from` y `to` (días de Lima `AAAA-MM-DD`, ambos incluidos; 400 si `from` es posterior). |
 | `GET /inventory/alerts/low-stock` | `inventory.view` | `{data}`: productos activos con `currentStock <= minStock`, los más críticos primero, con `shortage` (lo que falta para el mínimo). |
@@ -466,6 +479,39 @@ confirma su correo, el servidor la trata como cliente común (`isVip: false`).
 
 No hace falta tocar `PromotionsService`, ni products, ni orders. El test
 `test/unit/promotions/promotion_audience_test.dart` lo muestra con una regla de prueba.
+
+### Recompensas
+
+El dominio `rewards` (`lib/src/rewards/`) da puntos y lleva su libro. Se conecta con los demás
+solo por interfaces que llegan por constructor desde `server.dart`:
+
+- `OrderEvents` (en `orders/`): al pasar un pedido a `delivered`, en la misma transacción,
+  acredita los puntos de compra (que el pedido guarda en `pointsEarned`), el hito del primer pedido
+  y el referido; ya guardado, avisa por push cuántos ganó. La cotización devuelve `pointsEstimate`.
+- `AccountEvents` (en `users/`): crear la cuenta da el hito `signup`; tener celular y DNI,
+  `profileComplete`.
+- `VipStatus` (la implementa `VipService`): para el multiplicador VIP.
+
+**El libro** (`RewardLedger`): la cuenta de cada cliente (`RewardAccount`: saldo, última actividad
+y código para invitar, de 8 caracteres sin 0/O/1/I) se crea la primera vez que hace falta. Cada
+movimiento (`RewardPointEntry`) mueve el saldo con la fila de la cuenta bloqueada; lo automático
+lleva una `idempotencyKey` única (`order:<id>`, `milestone:<hito>:<cliente>`,
+`referral:<invitado>:<rol>`), así un pedido o un hito no dan puntos dos veces. Con
+`inactivityMonths`, el saldo entero vence pasados esos meses sin actividad: se revisa al leer o mover
+el saldo, sin tareas programadas. Con el módulo apagado no se gana ni vence nada.
+
+**Las reglas** (`RewardRule`), cada una con sus fechas opcionales (días de la tienda):
+
+| `type` | Campos | Qué da |
+|---|---|---|
+| `purchase` | `pointsPerStep`, `step`, `minPurchase` | `pointsPerStep` por cada `step` soles de lo pagado |
+| `productBonus` / `categoryBonus` | `productId` o `categoryId`, y `pointsPerUnit` o `pointsPerStep` + `step` | Extra por las líneas de ese producto o categoría (sin regalos) |
+| `campaign` | `multiplierPercent` (101 a 1000), fechas obligatorias | Multiplica lo de compra; si hay varias, la más alta |
+| `milestone` | `milestone` (`signup`, `profileComplete`, `firstOrder`), `points` | Una sola vez por cliente |
+| `referral` | `inviterPoints`, `inviteePoints` | A los dos, al entregarse el primer pedido del invitado |
+
+El multiplicador VIP se aplica al final y los puntos se redondean hacia abajo
+(`rewards/points_calculator.dart`).
 
 ### Avisos push (FCM)
 

@@ -32,11 +32,12 @@ Future<void> main(List<String> args) async {
     return;
   }
 
-  final (products, photos, orders) = await pod.withSession(
+  final (products, photos, orders, rewardRules) = await pod.withSession(
     (session) async => (
       await seedDevData(session),
       await seedDevPhotos(session),
       reset ? await resetDevOrders(session) : await seedDevOrders(session),
+      await seedDevRewards(session),
     ),
     enableLogging: false,
   );
@@ -59,6 +60,11 @@ Future<void> main(List<String> args) async {
         'Pedidos: $orders pedidos de ejemplo generados de nuevo, '
             'hasta hoy.',
       _ => 'Pedidos: $orders pedidos de ejemplo en los últimos 30 días.',
-    });
+    })
+    ..writeln(
+      rewardRules == 0
+          ? 'Recompensas: ya estaban configuradas, no se agregó nada.'
+          : 'Recompensas: encendidas, con $rewardRules reglas de ejemplo.',
+    );
   await pod.shutdown(exitProcess: false);
 }

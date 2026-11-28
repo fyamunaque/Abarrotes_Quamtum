@@ -156,7 +156,7 @@ List<RouteEntry> ordersRoutes(
                 session,
                 where: (user) => user.firebaseUid.equals(identity.uid),
               );
-        final (:cart, :products) = await orders.quote(
+        final (:cart, :products, :pointsEstimate) = await orders.quote(
           session,
           shopper: await shoppers.resolve(session, identity),
           customerId: customer?.id,
@@ -174,6 +174,8 @@ List<RouteEntry> ordersRoutes(
           'discount': formatMoney(cart.discountCents),
           'total': formatMoney(cart.totalCents),
           'notices': cart.notices,
+          // Los puntos de recompensas que daría al entregarse (0 sin cuenta).
+          'pointsEstimate': pointsEstimate,
         });
       }),
     ),
@@ -371,6 +373,8 @@ Map<String, Object?> orderJson(
     // tienen), así el panel sabe si pedírselo al cliente.
     'hasDeliveryCode': order.deliveryCode != null,
     'deliveredWithoutCodeReason': order.deliveredWithoutCodeReason,
+    // Los puntos de recompensas que dio al entregarse (null antes).
+    'pointsEarned': order.pointsEarned,
     'readyForPickupAt': order.readyForPickupAt?.toUtc().toIso8601String(),
     'createdAt': order.createdAt.toUtc().toIso8601String(),
     'updatedAt': order.updatedAt.toUtc().toIso8601String(),

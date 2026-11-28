@@ -26,6 +26,11 @@ import '../features/catalog/catalog_screen.dart';
 import '../features/catalog/product_detail_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/orders/my_orders_screen.dart';
+import '../features/rewards/my_rewards_screen.dart';
+import '../features/admin/rewards/admin_reward_customers_screen.dart';
+import '../features/admin/rewards/admin_reward_rules_screen.dart';
+import '../features/admin/rewards/admin_reward_settings_screen.dart';
+import '../features/admin/rewards/admin_rewards_summary_screen.dart';
 import '../features/shared/not_found_screen.dart';
 import '../features/showcase/showcase_screen.dart';
 import '../session/session_provider.dart';
@@ -92,6 +97,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           codesFirst: state.uri.queryParameters['seccion'] == 'codigos',
         ),
       ),
+      GoRoute(
+        path: Routes.myRewards,
+        builder: (_, _) => const MyRewardsScreen(),
+      ),
       // Solo en debug: en los builds de release esta ruta no existe.
       if (kDebugMode)
         GoRoute(
@@ -114,6 +123,7 @@ final routerProvider = Provider<GoRouter>((ref) {
                 AdminSection.inventory => const AdminInventoryScreen(),
                 AdminSection.promotions => const AdminPromotionsScreen(),
                 AdminSection.vip => const AdminVipScreen(),
+                AdminSection.rewards => const AdminRewardsSummaryScreen(),
                 AdminSection.store => const AdminStoreScreen(),
                 AdminSection.team => const AdminTeamScreen(),
               },
@@ -125,6 +135,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: Routes.adminPromoCodes,
             builder: (_, _) => const AdminPromoCodesScreen(),
+          ),
+          GoRoute(
+            path: Routes.adminRewardRules,
+            builder: (_, _) => const AdminRewardRulesScreen(),
+          ),
+          GoRoute(
+            path: Routes.adminRewardCustomers,
+            builder: (_, _) => const AdminRewardCustomersScreen(),
+          ),
+          GoRoute(
+            path: Routes.adminRewardSettings,
+            builder: (_, _) => const AdminRewardSettingsScreen(),
           ),
           GoRoute(
             path: Routes.adminRoles,

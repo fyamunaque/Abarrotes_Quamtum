@@ -12,6 +12,10 @@ import 'package:abarrotes_server/src/products/products_service.dart';
 import 'package:abarrotes_server/src/promo_codes/promo_codes_routes.dart';
 import 'package:abarrotes_server/src/promo_codes/promo_codes_service.dart';
 import 'package:abarrotes_server/src/promotions/promotions_routes.dart';
+import 'package:abarrotes_server/src/rewards/reward_ledger.dart';
+import 'package:abarrotes_server/src/rewards/rewards_admin_service.dart';
+import 'package:abarrotes_server/src/rewards/rewards_routes.dart';
+import 'package:abarrotes_server/src/rewards/rewards_service.dart';
 import 'package:abarrotes_server/src/staff/audit_log_repository.dart';
 import 'package:abarrotes_server/src/staff/permissions.dart';
 import 'package:abarrotes_server/src/staff/roles_service.dart';
@@ -97,6 +101,14 @@ void main() {
         expiring: ExpiringProductsReportProvider(stockAlerts),
         guards: guards,
       ),
+      ...rewardsRoutes(
+        RewardsService(ledger: RewardLedger(), vips: const VipService()),
+        guards,
+        admin: RewardsAdminService(
+          ledger: RewardLedger(),
+          audit: const DbAuditLogRepository(),
+        ),
+      ),
     ];
 
     final protections = {
@@ -175,6 +187,21 @@ void main() {
       'PATCH /staff/members/:id': 'staff.manage',
       'DELETE /staff/members/:id': 'staff.manage',
       'GET /staff/audit': 'staff.manage',
+      // Las recompensas del cliente: su saldo, su historial y quién lo invitó.
+      'GET /rewards/me': 'cuenta',
+      'GET /rewards/me/entries': 'cuenta',
+      'POST /rewards/me/referrer': 'cuenta',
+      // El panel: ver con rewards.view; cambiar con rewards.manage.
+      'GET /rewards/settings': 'rewards.view',
+      'PATCH /rewards/settings': 'rewards.manage',
+      'GET /rewards/rules': 'rewards.view',
+      'POST /rewards/rules': 'rewards.manage',
+      'PATCH /rewards/rules/:id': 'rewards.manage',
+      'DELETE /rewards/rules/:id': 'rewards.manage',
+      'GET /rewards/customers': 'rewards.view',
+      'GET /rewards/customers/:userId': 'rewards.view',
+      'POST /rewards/customers/:userId/adjustments': 'rewards.manage',
+      'GET /rewards/summary': 'rewards.view',
     });
   });
 }

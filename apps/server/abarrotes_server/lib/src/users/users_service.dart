@@ -6,12 +6,16 @@ import '../common/customer_requirements.dart';
 import '../common/http_json.dart';
 import '../common/pagination.dart';
 import '../generated/protocol.dart';
+import 'account_events.dart';
 
 /// Cuentas de usuario: el vínculo entre un uid de Firebase y la tienda, y los
 /// dispositivos donde reciben avisos push. Los permisos del personal no viven
-/// aquí (ver staff/).
+/// aquí (ver staff/). Crear la cuenta y guardar sus datos se avisa a
+/// [AccountEvents] (las recompensas dan sus hitos).
 class UsersService {
-  const UsersService();
+  const UsersService({this._events = const NoAccountEvents()});
+
+  final AccountEvents _events;
 
   /// El usuario de [identity]. La primera vez lo crea como cliente con el
   /// email y el nombre del token. Guarda si el correo está verificado
@@ -34,8 +38,9 @@ class UsersService {
       );
     }
 
+    final User created;
     try {
-      return await User.db.insertRow(
+      created = await User.db.insertRow(
         session,
         User(
           firebaseUid: identity.uid,
@@ -52,6 +57,12 @@ class UsersService {
         'Ese email ya está registrado con otra cuenta',
       );
     }
+    await _tell(
+      session,
+      'la cuenta nueva',
+      () => _events.created(session, created),
+    );
+    return created;
   }
 
   /// Los datos de [user] que pide un pedido: el celular ([phone], ya
@@ -66,8 +77,9 @@ class UsersService {
     bool clearDni = false,
     bool acceptTerms = false,
   }) async {
+    final User updated;
     try {
-      return await User.db.updateRow(
+      updated = await User.db.updateRow(
         session,
         user.copyWith(
           phone: phone ?? user.phone,
@@ -81,6 +93,29 @@ class UsersService {
     } on DatabaseUniqueViolationException {
       throw const ApiException.conflict(
         'Ese DNI ya está registrado en otra cuenta.',
+      );
+    }
+    await _tell(
+      session,
+      'los datos de la cuenta',
+      () => _events.profileUpdated(session, updated),
+    );
+    return updated;
+  }
+
+  /// Avisa a [AccountEvents] sin que un error ahí corte la creación o la
+  /// edición de la cuenta: queda en el log.
+  Future<void> _tell(
+    Session session,
+    String what,
+    Future<void> Function() event,
+  ) async {
+    try {
+      await event();
+    } on Object catch (error) {
+      session.log(
+        'Las recompensas no pudieron procesar $what: $error',
+        level: LogLevel.warning,
       );
     }
   }

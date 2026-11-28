@@ -5,6 +5,7 @@ import '../common/emails.dart' as emails;
 import '../common/http_json.dart';
 import '../common/pagination.dart';
 import '../generated/protocol.dart';
+import '../rewards/vip_status.dart';
 
 /// Un VIP como lo muestra el panel: con si su correo ya tiene cuenta.
 typedef VipListItem = ({VipCustomer vip, bool hasAccount});
@@ -15,7 +16,7 @@ typedef VipAddSummary = emails.EmailAddSummary;
 /// Los clientes VIP: alta, baja y consulta. Las promociones solo preguntan
 /// [isActiveVip] (a través de `VipShopperResolver`), así que este servicio no
 /// sabe nada de ellas.
-class VipService {
+class VipService implements VipStatus {
   const VipService();
 
   /// Cuántos correos se aceptan por alta.
@@ -143,6 +144,7 @@ class VipService {
   };
 
   /// Si [email] (en cualquier forma) es de un VIP activo.
+  @override
   Future<bool> isActiveVip(Session session, String email) async {
     final normalized = normalizeEmail(email);
     final vip = await VipCustomer.db.findFirstRow(

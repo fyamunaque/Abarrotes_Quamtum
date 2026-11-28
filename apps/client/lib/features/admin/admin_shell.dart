@@ -58,6 +58,13 @@ enum AdminSection {
     Icons.workspace_premium,
     shortLabel: 'VIP',
   ),
+  rewards(
+    Routes.adminRewards,
+    'Recompensas',
+    Icons.redeem_outlined,
+    Icons.redeem,
+    shortLabel: 'Puntos',
+  ),
 
   store(
     Routes.adminStore,
