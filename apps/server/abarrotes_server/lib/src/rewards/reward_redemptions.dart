@@ -42,6 +42,14 @@ Future<void> expireVouchers(
   noReturn: true,
 );
 
+/// Si un vale cuenta para el límite por cliente de su premio: los vivos, es
+/// decir, los usados y los disponibles que todavía no vencieron en [now]
+/// (aunque no se hayan marcado). Los vencidos y los anulados, no.
+Expression countsForLimit(RewardVoucherTable voucher, DateTime now) =>
+    voucher.status.equals(RewardVoucherStatus.used) |
+    (voucher.status.equals(RewardVoucherStatus.available) &
+        (voucher.expiresAt > now));
+
 /// [vouchers] (el más nuevo primero) con los disponibles adelante, el que
 /// vence antes primero.
 List<RewardVoucher> availableFirst(List<RewardVoucher> vouchers) {
@@ -107,7 +115,7 @@ class RewardRedemptions {
         where: (voucher) =>
             voucher.userId.equals(user.id) &
             voucher.itemId.inSet(limited) &
-            voucher.status.notEquals(RewardVoucherStatus.cancelled),
+            countsForLimit(voucher, now),
       )) {
         counts.update(voucher.itemId, (n) => n + 1, ifAbsent: () => 1);
       }
@@ -198,7 +206,7 @@ class RewardRedemptions {
                 where: (voucher) =>
                     voucher.userId.equals(user.id) &
                     voucher.itemId.equals(item.id) &
-                    voucher.status.notEquals(RewardVoucherStatus.cancelled),
+                    countsForLimit(voucher, now),
                 transaction: transaction,
               ) >=
               limit) {
