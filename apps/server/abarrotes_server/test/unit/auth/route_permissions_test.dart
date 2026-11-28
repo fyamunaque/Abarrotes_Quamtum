@@ -31,6 +31,8 @@ import 'package:abarrotes_server/src/stats/providers/top_products_report_provide
 import 'package:abarrotes_server/src/stats/stats_routes.dart';
 import 'package:abarrotes_server/src/store/store_routes.dart';
 import 'package:abarrotes_server/src/store/store_settings_service.dart';
+import 'package:abarrotes_server/src/users/address_book_service.dart';
+import 'package:abarrotes_server/src/users/addresses_routes.dart';
 import 'package:abarrotes_server/src/users/users_routes.dart';
 import 'package:abarrotes_server/src/users/users_service.dart';
 import 'package:abarrotes_server/src/vip/vip_routes.dart';
@@ -63,6 +65,7 @@ void main() {
     const sales = SalesReportProvider();
     final routes = <RouteEntry>[
       ...usersRoutes(const UsersService(), guards, shoppers: testShoppers),
+      ...addressesRoutes(const AddressBookService(), guards),
       ...categoriesRoutes(CategoriesService(), guards),
       ...storeRoutes(const StoreSettingsService(), guards),
       ...productsRoutes(
@@ -122,6 +125,11 @@ void main() {
       'PATCH /users/me': 'token',
       'PUT /users/me/devices': 'token',
       'DELETE /users/me/devices': 'token',
+      // Las direcciones guardadas: con cuenta.
+      'GET /users/me/addresses': 'cuenta',
+      'POST /users/me/addresses': 'cuenta',
+      'PATCH /users/me/addresses/:id': 'cuenta',
+      'DELETE /users/me/addresses/:id': 'cuenta',
       'GET /customers': 'customers.view',
       // Los datos de la tienda: lectura pública.
       'GET /store': 'pública',

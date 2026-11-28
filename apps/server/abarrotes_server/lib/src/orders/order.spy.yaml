@@ -18,6 +18,15 @@ fields:
   discountCents: int, default=0
   ### Solo a domicilio: el servidor la exige ahí; en recojo va null.
   deliveryAddress: String?
+  ### La copia de la dirección guardada que eligió el cliente (editarla o
+  ### borrarla después no cambia el pedido): su nombre ("Casa"), el detalle,
+  ### la referencia y la ubicación. Null en los pedidos de antes y en los de
+  ### una app que manda la dirección en texto.
+  deliveryAddressLabel: String?
+  deliveryDetails: String?
+  deliveryReference: String?
+  deliveryLatitude: double?
+  deliveryLongitude: double?
   ### Solo en recojo: 6 caracteres sin 0/O/1/I, que el cliente muestra en caja.
   ### Lo genera el servidor; único en toda la tabla.
   pickupCode: String?

@@ -15,6 +15,10 @@ fields:
   openingHours: String?
   ### Qué hacer al llegar a recoger un pedido.
   pickupInstructions: String?
+  ### La ubicación de la tienda: el origen de "Ver en Maps" y de las
+  ### distancias del delivery. Las dos juntas o ninguna.
+  latitude: double?
+  longitude: double?
   updatedAt: DateTime, default=now
   ### Quién lo editó por última vez.
   updatedByUserId: UuidValue?

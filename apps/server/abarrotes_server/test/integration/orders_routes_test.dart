@@ -715,7 +715,6 @@ void main() {
 
           final arroz = shop.arroz.id.toString();
           expect(await errors({'items': []}), [
-            'deliveryAddress es obligatorio a domicilio',
             'items debe tener entre 1 y 100 elementos',
           ]);
           expect(
@@ -1229,9 +1228,11 @@ void main() {
           return error['message'];
         }
 
-        expect(await error({'fulfillmentType': 'delivery'}), [
-          'deliveryAddress es obligatorio a domicilio',
-        ]);
+        // Sin dirección guardada ni en texto.
+        expect(
+          await error({'fulfillmentType': 'delivery'}),
+          'Agrega una dirección de entrega',
+        );
         expect(
           await error({
             'fulfillmentType': 'pickup',

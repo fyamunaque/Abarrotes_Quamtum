@@ -53,6 +53,7 @@ import 'src/stats/providers/top_products_report_provider.dart';
 import 'src/stats/stats_routes.dart';
 import 'src/store/store_routes.dart';
 import 'src/store/store_settings_service.dart';
+import 'src/users/address_book_delivery.dart';
 import 'src/users/users_routes.dart';
 import 'src/users/users_service.dart';
 import 'src/vip/vip_promotion_announcer.dart';
@@ -161,6 +162,8 @@ void run(List<String> args) async {
         ),
         // Los vales de recompensas en el carrito y al pedir.
         vouchers: DbVoucherBenefits(ledger: ledger),
+        // La dirección guardada que el cliente elige al pedir.
+        addresses: const AddressBookDelivery(),
       ),
       guards,
       shoppers: shoppers,

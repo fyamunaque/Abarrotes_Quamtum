@@ -57,6 +57,7 @@ List<RouteEntry> ordersRoutes(
           allowed: const {
             'fulfillmentType',
             'deliveryAddress',
+            'addressId',
             'items',
             'voucherId',
           },
@@ -73,9 +74,11 @@ List<RouteEntry> ordersRoutes(
           maxLength: 255,
           required: false,
         );
+        // A domicilio, la dirección guardada (sin addressId, la principal);
+        // una app anterior manda deliveryAddress en texto. Con recojo,
+        // addressId se ignora.
+        final addressId = body.uuid('addressId', required: false);
         switch (fulfillmentType) {
-          case FulfillmentType.delivery when !body.has('deliveryAddress'):
-            body.reject('deliveryAddress es obligatorio a domicilio');
           case FulfillmentType.pickup when body.has('deliveryAddress'):
             body.reject(
               'deliveryAddress no va en un pedido de recojo en tienda',
@@ -115,6 +118,7 @@ List<RouteEntry> ordersRoutes(
           shopper: await shoppers.resolve(session, request.firebaseIdentity),
           fulfillmentType: fulfillmentType,
           deliveryAddress: deliveryAddress,
+          addressId: addressId,
           lines: [
             for (final line in lines)
               (
@@ -406,6 +410,11 @@ Map<String, Object?> orderJson(
     'rewardDiscount': formatMoney(order.rewardDiscountCents),
     'rewardVoucherName': order.rewardVoucherName,
     'deliveryAddress': order.deliveryAddress,
+    // La copia de la dirección guardada: su nombre, el detalle y la
+    // referencia (null en los pedidos de antes o con la dirección en texto).
+    'deliveryAddressLabel': order.deliveryAddressLabel,
+    'deliveryDetails': order.deliveryDetails,
+    'deliveryReference': order.deliveryReference,
     'pickupCode': withCodes || withPickupCode ? order.pickupCode : null,
     'deliveryCode': withCodes ? order.deliveryCode : null,
     // Para todos: si entregarlo pide el código (los pedidos de antes no lo
@@ -517,6 +526,18 @@ Map<String, Object?> adminOrderJson(
   final customer = order.customer!;
   return {
     ...orderJson(order, withPickupCode: withPickupCode),
+    // Para el repartidor: dónde está la dirección, si el cliente guardó su
+    // ubicación.
+    'deliveryLocation': switch ((
+      order.deliveryLatitude,
+      order.deliveryLongitude,
+    )) {
+      (final latitude?, final longitude?) => {
+        'latitude': latitude,
+        'longitude': longitude,
+      },
+      _ => null,
+    },
     'customer': withCustomer
         ? {
             'id': customer.id.toString(),

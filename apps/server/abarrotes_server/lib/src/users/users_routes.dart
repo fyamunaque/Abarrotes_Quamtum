@@ -11,17 +11,24 @@ import '../common/pagination.dart';
 import '../common/shopper.dart';
 import '../generated/protocol.dart';
 import '../staff/permissions.dart';
+import 'address_book_service.dart';
+import 'addresses_routes.dart';
 import 'users_service.dart';
 
-/// Registra las rutas de usuarios, todas detrás del Firebase ID token.
+/// Registra las rutas de usuarios y de sus direcciones guardadas, todas
+/// detrás del Firebase ID token.
 void addUsersRoutes(
   WebServer webServer, {
   required Guards guards,
   required ShopperResolver shoppers,
   UsersService users = const UsersService(),
+  AddressBookService addresses = const AddressBookService(),
 }) {
   webServer.addMiddleware(firebaseAuthMiddleware(guards.verifier), '/users');
-  addRoutes(webServer, usersRoutes(users, guards, shoppers: shoppers));
+  addRoutes(webServer, [
+    ...usersRoutes(users, guards, shoppers: shoppers),
+    ...addressesRoutes(addresses, guards),
+  ]);
 }
 
 /// Las rutas de la cuenta propia y el listado de clientes (con

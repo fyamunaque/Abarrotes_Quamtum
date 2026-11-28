@@ -15,6 +15,7 @@ import '../staff/audit_log_repository.dart';
 import 'order_number.dart';
 import 'order_status_notifier.dart';
 import 'pickup_code.dart';
+import 'delivery_addresses.dart';
 import 'states/order_states.dart';
 import 'voucher_benefits.dart';
 import 'voucher_discount.dart';
@@ -79,6 +80,7 @@ class OrdersService {
     this._audit = const DbAuditLogRepository(),
     this._events = const NoOrderEvents(),
     this._vouchers = const NoVoucherBenefits(),
+    this._addresses = const NoDeliveryAddresses(),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -97,6 +99,10 @@ class OrdersService {
   /// Los vales de recompensas: los que sirven para un carrito y usarlos al
   /// pedir.
   final VoucherBenefits _vouchers;
+
+  /// Las direcciones guardadas de los clientes: la que eligió, o su
+  /// principal.
+  final DeliveryAddresses _addresses;
   final DateTime Function() _now;
 
   /// Cuántos códigos se prueban antes de rendirse: con mil millones
@@ -107,8 +113,11 @@ class OrdersService {
   /// stock, todo en una transacción: si un producto no está disponible o no
   /// alcanza, no se guarda nada.
   ///
-  /// A domicilio lleva [deliveryAddress] (las rutas la exigen); con recojo en
-  /// tienda no lleva dirección y se le genera su código, único en la tabla.
+  /// A domicilio va a la dirección guardada [addressId] del cliente (sin
+  /// ella, a su principal), y el pedido guarda una copia; una app anterior
+  /// manda [deliveryAddress] en texto. Sin ninguna, 400 "Agrega una dirección
+  /// de entrega". Con recojo en tienda no lleva dirección y se le genera su
+  /// código, único en la tabla.
   ///
   /// Cobra con las promociones vigentes que [shopper] puede usar
   /// (`PromotionPricing.price`: se acumulan, con regalos a S/ 0). Si el
@@ -134,13 +143,11 @@ class OrdersService {
     required Shopper shopper,
     required FulfillmentType fulfillmentType,
     String? deliveryAddress,
+    UuidValue? addressId,
     required List<OrderLineInput> lines,
     UuidValue? voucherId,
   }) async {
     final pickup = fulfillmentType == FulfillmentType.pickup;
-    if (!pickup && deliveryAddress == null) {
-      throw ArgumentError.notNull('deliveryAddress');
-    }
     final quantities = <UuidValue, int>{};
     final shownPrices = <UuidValue, int>{};
     final shownLineTotals = <UuidValue, int>{};
@@ -164,6 +171,7 @@ class OrdersService {
         shopper: shopper,
         fulfillmentType: fulfillmentType,
         deliveryAddress: pickup ? null : deliveryAddress,
+        addressId: pickup ? null : addressId,
         quantities: quantities,
         shownPrices: shownPrices,
         shownLineTotals: shownLineTotals,
@@ -184,6 +192,7 @@ class OrdersService {
     required Shopper shopper,
     required FulfillmentType fulfillmentType,
     required String? deliveryAddress,
+    required UuidValue? addressId,
     required Map<UuidValue, int> quantities,
     required Map<UuidValue, int> shownPrices,
     required Map<UuidValue, int> shownLineTotals,
@@ -196,6 +205,19 @@ class OrdersService {
       final now = _now().toUtc();
       // El id del pedido va antes que el pedido: el vale lo anota al usarse.
       final orderId = const Uuid().v7obj();
+      // A domicilio: la dirección en texto (una app anterior) o la guardada.
+      final address =
+          fulfillmentType == FulfillmentType.delivery && deliveryAddress == null
+          ? await _addresses.find(
+                  session,
+                  customerId: customer.id!,
+                  addressId: addressId,
+                  transaction: transaction,
+                ) ??
+                (throw const ApiException.badRequest(
+                  'Agrega una dirección de entrega',
+                ))
+          : null;
       final giftIds = await _pricing.giftProductIds(
         session,
         productIds.toSet(),
@@ -347,7 +369,12 @@ class OrdersService {
           discountCents: cart.discountCents + rewardDiscount,
           rewardDiscountCents: rewardDiscount,
           rewardVoucherName: applied?.offer.name,
-          deliveryAddress: deliveryAddress,
+          deliveryAddress: address?.line ?? deliveryAddress,
+          deliveryAddressLabel: address?.label,
+          deliveryDetails: address?.details,
+          deliveryReference: address?.reference,
+          deliveryLatitude: address?.latitude,
+          deliveryLongitude: address?.longitude,
           pickupCode: fulfillmentType == FulfillmentType.pickup
               ? await _freeCode(session, transaction, (o) => o.pickupCode)
               : null,

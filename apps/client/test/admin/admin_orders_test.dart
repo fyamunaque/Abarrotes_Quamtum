@@ -5,6 +5,7 @@ import 'package:neils/admin/orders/admin_order.dart';
 import 'package:neils/admin/orders/admin_orders_providers.dart';
 import 'package:neils/admin/stats/stats_providers.dart';
 import 'package:neils/common/api_client.dart';
+import 'package:neils/common/external_links.dart';
 import 'package:neils/common/money.dart';
 import 'package:neils/features/admin/orders/admin_orders_screen.dart';
 import 'package:neils/features/admin/shared/admin_table.dart';
@@ -13,6 +14,8 @@ import 'package:neils/features/orders/order_tracker.dart';
 import 'package:neils/orders/fulfillment.dart';
 import 'package:neils/orders/order_status.dart';
 import 'package:neils/session/session.dart';
+import 'package:neils/store/store_providers.dart';
+import 'package:neils/store/store_settings.dart';
 
 import '../fakes.dart';
 import '../support.dart';
@@ -695,6 +698,112 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  group('Ver en Maps', () {
+    late FakeExternalLinks links;
+
+    setUp(() {
+      links = FakeExternalLinks();
+      repository = FakeAdminOrdersRepository([
+        adminOrder(
+          'o-1',
+          OrderStatus.pendingConfirmation,
+          customer: 'Ana Quispe',
+          number: 1024,
+          deliveryAddressLabel: 'Casa',
+          deliveryDetails: 'Dpto 402',
+          deliveryReference: 'Frente al parque',
+          deliveryLocation: (latitude: -12.0853, longitude: -77.0346),
+        ),
+        adminOrder(
+          'o-2',
+          OrderStatus.confirmed,
+          customer: 'Luis Rojas',
+          day: 3,
+          number: 1023,
+        ),
+        adminOrder(
+          'o-3',
+          OrderStatus.confirmed,
+          customer: 'Rosa Díaz',
+          day: 2,
+          number: 1022,
+          pickupCode: 'K7M2XQ',
+        ),
+      ]);
+    });
+
+    Future<void> pumpWithStore(WidgetTester tester, StoreSettings store) async {
+      await pumpPanel(
+        tester,
+        at: '/admin/pedidos',
+        overrides: [
+          adminOrdersRepositoryProvider.overrideWithValue(repository),
+          storeRepositoryProvider.overrideWithValue(FakeStoreRepository(store)),
+          externalLinksProvider.overrideWithValue(links),
+        ],
+      );
+    }
+
+    testWidgets('el detalle abre la ruta en Maps', (tester) async {
+      await pumpWithStore(
+        tester,
+        const StoreSettings(
+          name: "Neil's Food Services",
+          address: 'Av. Arequipa 1234, Lince',
+          latitude: -12.087,
+          longitude: -77.039,
+        ),
+      );
+      await open(tester, 'Ana Quispe');
+
+      // La dirección con su nombre, su detalle y su referencia.
+      expect(
+        find.text('Casa · Av. Arequipa 123, Lince, Dpto 402'),
+        findsOneWidget,
+      );
+      expect(find.text('Referencia: Frente al parque'), findsOneWidget);
+      expect(find.text('Ubicación guardada'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Ver en Maps'));
+      await tester.tap(find.text('Ver en Maps'));
+      await tester.pumpAndSettle();
+
+      expect(
+        links.opened.single.toString(),
+        'https://www.google.com/maps/dir/?api=1'
+        '&origin=-12.087%2C-77.039&destination=-12.0853%2C-77.0346',
+      );
+    });
+
+    testWidgets('sin la ubicación de la tienda ni la del cliente, busca la '
+        'dirección', (tester) async {
+      await pumpWithStore(tester, sampleStore);
+      await open(tester, 'Luis Rojas');
+
+      expect(
+        find.text('Sin ubicación: Maps busca la dirección'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Ver en Maps'));
+      await tester.tap(find.text('Ver en Maps'));
+      await tester.pumpAndSettle();
+
+      expect(links.opened.single.path, '/maps/search/');
+      expect(
+        links.opened.single.queryParameters['query'],
+        'Av. Arequipa 123, Lince',
+      );
+    });
+
+    testWidgets('un pedido de recojo no lo tiene', (tester) async {
+      await pumpWithStore(tester, sampleStore);
+      await open(tester, 'Rosa Díaz');
+
+      expect(find.text('Recojo en tienda'), findsOneWidget);
+      expect(find.text('Ver en Maps'), findsNothing);
+    });
   });
 }
 

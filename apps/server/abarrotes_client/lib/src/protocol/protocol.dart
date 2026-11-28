@@ -48,6 +48,8 @@ import 'staff/role.dart' as _idva2d1t;
 import 'staff/staff_member.dart' as _ihm1xmqc;
 import 'store/store_settings.dart' as _ii46ae28;
 import 'supplies/supply.dart' as _iae274dd;
+import 'users/address_kind.dart' as _ic39mlk0;
+import 'users/customer_address.dart' as _i0mol2w5;
 import 'users/device_token.dart' as _ir35tcw0;
 import 'users/user.dart' as _ih6cb19o;
 import 'vip/vip_customer.dart' as _i4hmll1q;
@@ -87,6 +89,8 @@ export 'staff/role.dart';
 export 'staff/staff_member.dart';
 export 'store/store_settings.dart';
 export 'supplies/supply.dart';
+export 'users/address_kind.dart';
+export 'users/customer_address.dart';
 export 'users/device_token.dart';
 export 'users/user.dart';
 export 'vip/vip_customer.dart';
@@ -234,6 +238,12 @@ class Protocol extends _isc.SerializationManager {
     if (t == _iae274dd.Supply) {
       return _iae274dd.Supply.fromJson(data) as T;
     }
+    if (t == _ic39mlk0.AddressKind) {
+      return _ic39mlk0.AddressKind.fromJson(data) as T;
+    }
+    if (t == _i0mol2w5.CustomerAddress) {
+      return _i0mol2w5.CustomerAddress.fromJson(data) as T;
+    }
     if (t == _ir35tcw0.DeviceToken) {
       return _ir35tcw0.DeviceToken.fromJson(data) as T;
     }
@@ -378,6 +388,13 @@ class Protocol extends _isc.SerializationManager {
     }
     if (t == _isc.getType<_iae274dd.Supply?>()) {
       return (data != null ? _iae274dd.Supply.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_ic39mlk0.AddressKind?>()) {
+      return (data != null ? _ic39mlk0.AddressKind.fromJson(data) : null) as T;
+    }
+    if (t == _isc.getType<_i0mol2w5.CustomerAddress?>()) {
+      return (data != null ? _i0mol2w5.CustomerAddress.fromJson(data) : null)
+          as T;
     }
     if (t == _isc.getType<_ir35tcw0.DeviceToken?>()) {
       return (data != null ? _ir35tcw0.DeviceToken.fromJson(data) : null) as T;
@@ -615,6 +632,8 @@ class Protocol extends _isc.SerializationManager {
       _ihm1xmqc.StaffMember => 'StaffMember',
       _ii46ae28.StoreSettings => 'StoreSettings',
       _iae274dd.Supply => 'Supply',
+      _ic39mlk0.AddressKind => 'AddressKind',
+      _i0mol2w5.CustomerAddress => 'CustomerAddress',
       _ir35tcw0.DeviceToken => 'DeviceToken',
       _ih6cb19o.User => 'User',
       _i4hmll1q.VipCustomer => 'VipCustomer',
@@ -704,6 +723,10 @@ class Protocol extends _isc.SerializationManager {
         return 'StoreSettings';
       case _iae274dd.Supply():
         return 'Supply';
+      case _ic39mlk0.AddressKind():
+        return 'AddressKind';
+      case _i0mol2w5.CustomerAddress():
+        return 'CustomerAddress';
       case _ir35tcw0.DeviceToken():
         return 'DeviceToken';
       case _ih6cb19o.User():
@@ -827,6 +850,12 @@ class Protocol extends _isc.SerializationManager {
     }
     if (dataClassName == 'Supply') {
       return deserialize<_iae274dd.Supply>(data['data']);
+    }
+    if (dataClassName == 'AddressKind') {
+      return deserialize<_ic39mlk0.AddressKind>(data['data']);
+    }
+    if (dataClassName == 'CustomerAddress') {
+      return deserialize<_i0mol2w5.CustomerAddress>(data['data']);
     }
     if (dataClassName == 'DeviceToken') {
       return deserialize<_ir35tcw0.DeviceToken>(data['data']);

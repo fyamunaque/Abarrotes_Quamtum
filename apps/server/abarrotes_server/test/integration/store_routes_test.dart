@@ -57,6 +57,8 @@ void main() {
         'phone': null,
         'openingHours': null,
         'pickupInstructions': null,
+        'latitude': null,
+        'longitude': null,
         'updatedAt': null,
       });
       expect(await StoreSettings.db.count(session), 0);
@@ -71,7 +73,12 @@ void main() {
           as: 'uid-encargada',
         );
         expect(created, 200);
-        expect(first, {...store, 'updatedAt': isA<String>()});
+        expect(first, {
+          ...store,
+          'latitude': null,
+          'longitude': null,
+          'updatedAt': isA<String>(),
+        });
 
         final (edited, second) = await client.patch('/store', {
           'openingHours': 'Todos los días de 7 a 22 h',
@@ -89,6 +96,33 @@ void main() {
         expect(public['openingHours'], 'Todos los días de 7 a 22 h');
       },
     );
+
+    test('la ubicación de la tienda va completa y en rango', () async {
+      final (status, body) = await client.patch('/store', {
+        ...store,
+        'latitude': -12.087,
+        'longitude': -77.039,
+      }, as: 'uid-admin');
+      expect(status, 200);
+      expect((body['latitude'], body['longitude']), (-12.087, -77.039));
+
+      final (half, halfError) = await client.patch('/store', {
+        'latitude': -12.0,
+      }, as: 'uid-admin');
+      expect(half, 400);
+      expect(halfError['message'], ['latitude y longitude van juntas']);
+      final (far, _) = await client.patch('/store', {
+        'latitude': 95.0,
+        'longitude': -77.0,
+      }, as: 'uid-admin');
+      expect(far, 400);
+
+      final (_, cleared) = await client.patch('/store', {
+        'latitude': null,
+        'longitude': null,
+      }, as: 'uid-admin');
+      expect((cleared['latitude'], cleared['longitude']), (null, null));
+    });
 
     test('nombre y dirección no quedan vacíos; el resto se valida', () async {
       // La primera vez falta la dirección.

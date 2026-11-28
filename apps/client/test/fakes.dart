@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:neils/addresses/address.dart';
+import 'package:neils/addresses/address_repository.dart';
+import 'package:neils/common/external_links.dart';
+import 'package:neils/location/location_repository.dart';
 import 'package:neils/admin/emails.dart';
 import 'package:neils/admin/categories/admin_categories_repository.dart';
 import 'package:neils/admin/inventory/inventory_providers.dart';
@@ -239,6 +243,10 @@ class FakeAdminOrdersRepository implements AdminOrdersRepository {
       fulfillmentType: order.order.fulfillmentType,
       totalCents: order.order.totalCents,
       deliveryAddress: order.order.deliveryAddress,
+      deliveryAddressLabel: order.order.deliveryAddressLabel,
+      deliveryDetails: order.order.deliveryDetails,
+      deliveryReference: order.order.deliveryReference,
+      deliveryLocation: order.order.deliveryLocation,
       pickupCode: order.order.pickupCode,
       hasDeliveryCode: order.order.hasDeliveryCode,
       deliveredWithoutCodeReason:
@@ -298,6 +306,12 @@ AdminOrder adminOrder(
   int? pointsEarned,
   String? rewardVoucherName,
   int rewardDiscountCents = 0,
+
+  /// La copia de la dirección guardada (solo a domicilio).
+  String? deliveryAddressLabel,
+  String? deliveryDetails,
+  String? deliveryReference,
+  ({double latitude, double longitude})? deliveryLocation,
 }) => AdminOrder(
   order: Order(
     id: id,
@@ -327,6 +341,10 @@ AdminOrder adminOrder(
     },
     discountCents: discountCents,
     deliveryAddress: pickupCode == null ? 'Av. Arequipa 123, Lince' : null,
+    deliveryAddressLabel: deliveryAddressLabel,
+    deliveryDetails: deliveryDetails,
+    deliveryReference: deliveryReference,
+    deliveryLocation: deliveryLocation,
     createdAt: DateTime.utc(2026, 10, day, 15, 30),
     lines:
         lines ??
@@ -1125,8 +1143,14 @@ class FakeOrderRepository implements OrderRepository {
   /// Las líneas de cada pedido, como llegaron.
   final placed = <List<OrderLineRequest>>[];
 
-  /// El tipo de entrega y la dirección de cada pedido, como llegaron.
+  /// El tipo de entrega y la dirección guardada (`addressId`) de cada
+  /// pedido, como llegaron.
   final deliveries = <(FulfillmentType, String?)>[];
+
+  /// Las direcciones guardadas del cliente: como el servidor, el pedido a
+  /// domicilio copia la de `addressId` (sin ella, la principal) y sin
+  /// ninguna responde 400.
+  FakeAddressRepository? addressBook;
 
   /// Los filtros con que se pidió cada página de "Mis pedidos".
   final filters = <MyOrdersFilter>[];
@@ -1232,7 +1256,7 @@ class FakeOrderRepository implements OrderRepository {
   Future<Order> place(
     String idToken, {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
-    String? deliveryAddress,
+    String? addressId,
     required List<OrderLineRequest> lines,
     String? voucherId,
   }) async {
@@ -1240,8 +1264,22 @@ class FakeOrderRepository implements OrderRepository {
     if (failure case final failure?) throw failure;
     placed.add(lines);
     placedVoucherIds.add(voucherId);
-    deliveries.add((fulfillmentType, deliveryAddress));
+    deliveries.add((fulfillmentType, addressId));
     final pickup = fulfillmentType == FulfillmentType.pickup;
+    final saved = addressBook?.saved ?? const <CustomerAddress>[];
+    final address = pickup
+        ? null
+        : addressId == null
+        ? saved.where((a) => a.isDefault).firstOrNull ??
+              (throw const ApiFailure(
+                'Agrega una dirección de entrega',
+                status: 400,
+              ))
+        : saved.where((a) => a.id == addressId).firstOrNull ??
+              (throw const ApiFailure(
+                'Esa dirección ya no existe',
+                status: 400,
+              ));
     final changes = <PriceChange>[];
     final orderLines = [
       for (final line in lines)
@@ -1291,7 +1329,17 @@ class FakeOrderRepository implements OrderRepository {
       pickupCode: pickup ? 'K7M2XQ' : null,
       deliveryCode: pickup ? null : 'P4R9TW',
       totalCents: orderLines.fold(0, (sum, line) => sum + line.lineTotalCents),
-      deliveryAddress: pickup ? null : deliveryAddress,
+      deliveryAddress: address?.line,
+      deliveryAddressLabel: address?.label,
+      deliveryDetails: address?.details,
+      deliveryReference: address?.reference,
+      deliveryLocation: switch (address) {
+        CustomerAddress(:final latitude?, :final longitude?) => (
+          latitude: latitude,
+          longitude: longitude,
+        ),
+        _ => null,
+      },
       createdAt: DateTime.utc(2026, 10, 4, 15, 30),
       lines: orderLines,
       priceChanges: changes,
@@ -1353,6 +1401,10 @@ class FakeOrderRepository implements OrderRepository {
       fulfillmentType: order.fulfillmentType,
       totalCents: order.totalCents,
       deliveryAddress: order.deliveryAddress,
+      deliveryAddressLabel: order.deliveryAddressLabel,
+      deliveryDetails: order.deliveryDetails,
+      deliveryReference: order.deliveryReference,
+      deliveryLocation: order.deliveryLocation,
       pickupCode: order.pickupCode,
       deliveryCode: order.deliveryCode,
       createdAt: order.createdAt,
@@ -2486,4 +2538,113 @@ String formatAmount(int cents) {
   return soles == soles.roundToDouble()
       ? soles.toStringAsFixed(0)
       : soles.toString();
+}
+
+/// Las direcciones en memoria, con las reglas del servidor: la primera es la
+/// principal, hasta 10, y borrar la principal pasa la marca a la más nueva.
+class FakeAddressRepository implements AddressRepository {
+  FakeAddressRepository([List<CustomerAddress> addresses = const []])
+    : saved = [...addresses];
+
+  /// Las direcciones, la más nueva al final.
+  final List<CustomerAddress> saved;
+
+  /// Cada dirección que se mandó a crear o guardar, como llegó.
+  final sent = <CustomerAddress>[];
+
+  int _next = 0;
+
+  CustomerAddress _with(CustomerAddress a, {String? id, bool? isDefault}) =>
+      CustomerAddress(
+        id: id ?? a.id,
+        kind: a.kind,
+        name: a.name,
+        line: a.line,
+        details: a.details,
+        reference: a.reference,
+        latitude: a.latitude,
+        longitude: a.longitude,
+        isDefault: isDefault ?? a.isDefault,
+      );
+
+  /// Si está, `list` espera a que se complete (para verla cargando).
+  Completer<void>? listGate;
+
+  @override
+  Future<List<CustomerAddress>> list() async {
+    if (listGate case final gate?) await gate.future;
+    return [
+      ...saved.where((a) => a.isDefault),
+      ...saved.reversed.where((a) => !a.isDefault),
+    ];
+  }
+
+  @override
+  Future<CustomerAddress> create(CustomerAddress address) async {
+    sent.add(address);
+    if (saved.length >= 10) {
+      throw const ApiFailure(
+        'Ya tienes 10 direcciones: borra una para agregar otra',
+        status: 409,
+      );
+    }
+    final created = _with(
+      address,
+      id: 'dir-${++_next}',
+      isDefault: saved.isEmpty,
+    );
+    saved.add(created);
+    return created;
+  }
+
+  @override
+  Future<CustomerAddress> update(CustomerAddress address) async {
+    sent.add(address);
+    final i = saved.indexWhere((a) => a.id == address.id);
+    return saved[i] = _with(address, isDefault: saved[i].isDefault);
+  }
+
+  @override
+  Future<CustomerAddress> makeDefault(String id) async {
+    for (final (i, a) in saved.indexed) {
+      saved[i] = _with(a, isDefault: a.id == id);
+    }
+    return saved.firstWhere((a) => a.id == id);
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    final removed = saved.firstWhere((a) => a.id == id);
+    saved.remove(removed);
+    if (removed.isDefault && saved.isNotEmpty) {
+      saved[saved.length - 1] = _with(saved.last, isDefault: true);
+    }
+  }
+}
+
+/// El GPS: con [point], esa ubicación; sin él, como sin permiso.
+class FakeLocationRepository implements LocationRepository {
+  FakeLocationRepository({this.point});
+
+  GeoPoint? point;
+
+  /// Si está, `current` espera a que se complete (el GPS tardando).
+  Completer<void>? gate;
+
+  @override
+  Future<GeoPoint> current() async {
+    if (gate case final gate?) await gate.future;
+    return point ??
+        (throw const LocationUnavailable(
+          'No pudimos leer tu ubicación: revisa el permiso de ubicación',
+        ));
+  }
+}
+
+/// Los enlaces que se abrieron, sin abrir nada.
+class FakeExternalLinks implements ExternalLinks {
+  final opened = <Uri>[];
+
+  @override
+  Future<void> open(Uri uri) async => opened.add(uri);
 }

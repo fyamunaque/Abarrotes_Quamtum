@@ -23,13 +23,14 @@ typedef QuoteLineRequest = ({String productId, int quantity});
 /// stock, con el mensaje del servidor).
 abstract interface class OrderRepository {
   /// Crea el pedido (`POST /orders`); queda pendiente de confirmación. A
-  /// domicilio lleva [deliveryAddress]; con recojo en tienda, no (el
-  /// servidor le genera su código). Con [voucherId], un vale de recompensas
+  /// domicilio va a la dirección guardada [addressId] (sin ella, a la
+  /// principal; sin ninguna, 400 "Agrega una dirección de entrega"); con
+  /// recojo en tienda no lleva dirección (el servidor le genera su código). Con [voucherId], un vale de recompensas
   /// de la cuenta (400 con el porqué si no sirve).
   Future<Order> place(
     String idToken, {
     FulfillmentType fulfillmentType = FulfillmentType.delivery,
-    String? deliveryAddress,
+    String? addressId,
     required List<OrderLineRequest> lines,
     String? voucherId,
   });

@@ -145,6 +145,65 @@ void main() {
       );
     });
 
+    test('el cliente de ejemplo tiene Casa y Trabajo, una vez', () async {
+      final session = sessionBuilder.build();
+
+      expect(await seedDevAddresses(session), 2);
+      expect(await seedDevAddresses(session), 0);
+
+      final customer = (await User.db.findFirstRow(
+        session,
+        where: (user) => user.firebaseUid.equals('seed-cliente-demo'),
+      ))!;
+      // La dirección del perfil ya está en la libreta.
+      expect(customer.address, isNull);
+      final addresses = await CustomerAddress.db.find(
+        session,
+        where: (address) => address.userId.equals(customer.id),
+        orderBy: (address) => address.line,
+      );
+      expect(
+        [
+          for (final a in addresses)
+            (a.kind, a.line, a.details, a.isDefault, a.latitude, a.longitude),
+        ],
+        [
+          (
+            AddressKind.home,
+            'Av. Arequipa 1234, Lince',
+            'Dpto 402',
+            true,
+            -12.0853,
+            -77.0346,
+          ),
+          (
+            AddressKind.work,
+            'Av. Javier Prado Este 2465, San Borja',
+            'Piso 3',
+            false,
+            -12.0889,
+            -77.0018,
+          ),
+        ],
+      );
+    });
+
+    test('la tienda de ejemplo tiene su ubicación, sin pisar otra', () async {
+      final session = sessionBuilder.build();
+
+      expect(await seedDevStoreLocation(session), isTrue);
+      final store = (await StoreSettings.db.findFirstRow(session))!;
+      expect((store.latitude, store.longitude), (-12.087, -77.039));
+
+      await StoreSettings.db.updateRow(
+        session,
+        store.copyWith(latitude: -12.1, longitude: -77.0),
+      );
+      expect(await seedDevStoreLocation(session), isFalse);
+      final kept = (await StoreSettings.db.findFirstRow(session))!;
+      expect((kept.latitude, kept.longitude), (-12.1, -77.0));
+    });
+
     test('el seed deja tres premios de ejemplo', () async {
       final session = sessionBuilder.build();
       await seedDevData(session, now: () => testNow);

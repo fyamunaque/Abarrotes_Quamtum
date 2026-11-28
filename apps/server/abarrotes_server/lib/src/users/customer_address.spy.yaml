@@ -1,0 +1,27 @@
+### Una dirección guardada del cliente, como en las apps de entregas: su tipo,
+### la calle y el número, el detalle, la referencia y, si la guardó estando
+### ahí, su ubicación. Una es la principal (la que el carrito elige primero).
+### Hasta 10 por cliente (`AddressBookService`).
+class: CustomerAddress
+table: customer_addresses
+fields:
+  id: UuidValue?, defaultPersist=random_v7
+  user: User?, relation(onDelete=Restrict, onUpdate=Cascade)
+  kind: AddressKind
+  ### Solo en `other`: hasta 30 caracteres ("Casa de mamá").
+  name: String?
+  ### La calle y el número, hasta 120 caracteres.
+  line: String
+  ### Departamento, piso o interior, hasta 60 caracteres.
+  details: String?
+  ### Cómo encontrarla, hasta 120 caracteres.
+  reference: String?
+  ### La ubicación: las dos juntas o ninguna.
+  latitude: double?
+  longitude: double?
+  isDefault: bool, default=false
+  createdAt: DateTime, default=now
+  updatedAt: DateTime, default=now
+indexes:
+  customer_addresses_user_idx:
+    fields: userId

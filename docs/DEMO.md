@@ -115,16 +115,24 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
    - el detalle de un producto: al tocarlo, la foto viaja desde la lista;
    - el modo oscuro: "Apariencia" en el menú (teléfono) o el botón de la barra (escritorio).
 2. **Comprar:** agregar al carrito (el ticket con el total estimado), ingresar con la cuenta de
-   prueba, confirmar el pedido. Termina en **Mis pedidos**, con el seguimiento en "Pendiente" (en
-   escritorio, la lista y el pedido lado a lado). De vuelta en la portada, con la cuenta
+   prueba, confirmar el pedido. A domicilio, la primera vez el carrito pide la dirección ahí mismo
+   (Casa, Trabajo u Otra, el departamento, la referencia y "Usar mi ubicación actual": el
+   navegador pide el permiso de ubicación); queda guardada y la próxima vez aparece sola, con
+   "Cambiar" para elegir otra. Termina en **Mis pedidos**, con el seguimiento en "Pendiente" (en
+   escritorio, la lista y el pedido lado a lado) y la dirección con su referencia.
+   - En "Mi cuenta", **Mis direcciones**: agregar otra, marcarla como principal,
+     editarla o borrarla. De vuelta en la portada, con la cuenta
    abierta aparece la pestaña **Frecuentes**, con lo que se acaba de pedir.
 3. **El panel** (ventana admin), **Inicio:**
    - ventas de hoy (ya con ese pedido), de la semana y del mes, y el ticket promedio;
    - pedidos por estado;
    - el gráfico de 30 días ("Ver los datos" lo muestra en tabla);
    - stock bajo, por vencer y el top 5.
-4. **Pedidos:** filtrar por "Pendiente de confirmación", abrir el pedido recién hecho, **Confirmar**
-   y luego **Marcar en camino**.
+4. **Pedidos:** filtrar por "Pendiente de confirmación", abrir el pedido recién hecho: la
+   dirección con su detalle y su referencia, y **Ver en Maps**, la ruta desde la tienda hasta la
+   ubicación que guardó el cliente (sin ella, hasta la dirección). La ubicación de la tienda se
+   cambia en **Tienda** ("Usar la ubicación de este dispositivo" o pegando las coordenadas de
+   Google Maps; los datos de ejemplo traen una). Luego **Confirmar** y **Marcar en camino**.
 5. **De vuelta en la tienda:** en **Mis pedidos**, **Actualizar**: el seguimiento avanza hasta "En
    camino", con el código de entrega en grande. En el panel, **Marcar entregado** pide ese
    código, como lo haría el repartidor (con la cuenta admin, también se puede entregar sin

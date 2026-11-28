@@ -7,6 +7,7 @@ import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
 import '../shared/panel_note.dart';
+import 'store_location_section.dart';
 
 /// Los datos de la tienda que ven los clientes al elegir recoger en tienda y
 /// en sus pedidos de recojo (solo con `store.manage`, ver route_guard.dart).
@@ -76,6 +77,15 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
   late final _instructions = TextEditingController(
     text: widget.store.pickupInstructions,
   );
+  late final _coordinates = TextEditingController(
+    text: switch ((widget.store.latitude, widget.store.longitude)) {
+      (final latitude?, final longitude?) => formatCoordinates(
+        latitude,
+        longitude,
+      ),
+      _ => '',
+    },
+  );
   bool _busy = false;
   String? _error;
 
@@ -88,6 +98,7 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
       _phone,
       _hours,
       _instructions,
+      _coordinates,
     ]) {
       controller.dispose();
     }
@@ -117,6 +128,8 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
       _busy = true;
       _error = null;
     });
+    // Ya validadas: vacías, sin ubicación.
+    final location = parseCoordinates(_coordinates.text);
     try {
       final saved = await ref
           .read(storeRepositoryProvider)
@@ -128,6 +141,8 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
               phone: _optional(_phone),
               openingHours: _optional(_hours),
               pickupInstructions: _optional(_instructions),
+              latitude: location?.latitude,
+              longitude: location?.longitude,
             ),
           );
       // La tienda y el carrito ven los datos nuevos.
@@ -242,7 +257,12 @@ class _StoreFormState extends ConsumerState<_StoreForm> {
                     maxLines: 5,
                     validator: _upTo(500),
                   ),
-                  const SizedBox(height: 16),
+                  const Divider(height: 40),
+                  StoreLocationSection(
+                    controller: _coordinates,
+                    enabled: !_busy,
+                  ),
+                  const SizedBox(height: 24),
                   if (_error case final error?) ...[
                     FormError(error),
                     const SizedBox(height: 16),

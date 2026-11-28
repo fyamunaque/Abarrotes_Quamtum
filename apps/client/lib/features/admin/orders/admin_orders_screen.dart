@@ -6,12 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../admin/orders/admin_order.dart';
 import '../../../admin/orders/admin_orders_providers.dart';
+import '../../../common/external_links.dart';
 import '../../../common/money.dart';
 import '../../../orders/fulfillment.dart';
+import '../../../orders/maps_link.dart';
+import '../../../orders/order.dart';
 import '../../../orders/order_status.dart';
 import '../../../router/routes.dart';
 import '../../../session/session_provider.dart';
 import '../../../session/staff_permission.dart';
+import '../../../store/store_providers.dart';
+import '../../../store/store_settings.dart';
 import '../../orders/order_lines.dart';
 import '../../orders/order_tracker.dart';
 import '../../shared/date_format.dart';
@@ -373,6 +378,35 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
     }
   }
 
+  /// La ruta de la tienda a la entrega en Google Maps (sin la ubicación de
+  /// la tienda, la búsqueda del lugar).
+  Future<void> _openMaps(Order order) async {
+    final messenger = ScaffoldMessenger.of(context);
+    // Si los datos de la tienda no cargan, sin el origen.
+    final store = await ref
+        .read(storeSettingsProvider.future)
+        .then<StoreSettings?>((store) => store, onError: (_) => null);
+    try {
+      await ref
+          .read(externalLinksProvider)
+          .open(
+            mapsLink(
+              storeLatitude: store?.latitude,
+              storeLongitude: store?.longitude,
+              address: order.deliveryAddress!,
+              latitude: order.deliveryLocation?.latitude,
+              longitude: order.deliveryLocation?.longitude,
+            ),
+          );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(errorMessage(error, 'No se pudo abrir Google Maps.')),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final page = ref.watch(adminOrdersProvider(widget.filter)).value;
@@ -460,9 +494,32 @@ class _AdminOrderDetailState extends ConsumerState<AdminOrderDetail> {
           if (order.order.pickupCode case final code?)
             Text('Código $code', style: muted),
         ] else ...[
-          Text(order.order.deliveryAddress ?? '—'),
+          Text(order.order.deliverySummary ?? '—'),
+          if (order.order.deliveryReference case final reference?)
+            Text('Referencia: $reference', style: muted),
           if (order.order.deliveredWithoutCodeReason case final reason?)
             Text('Entregado sin código: $reason', style: muted),
+          if (order.order.deliveryAddress != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _openMaps(order.order),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Ver en Maps'),
+                ),
+                Text(
+                  order.order.deliveryLocation == null
+                      ? 'Sin ubicación: Maps busca la dirección'
+                      : 'Ubicación guardada',
+                  style: muted,
+                ),
+              ],
+            ),
+          ],
         ],
         const Divider(height: 32),
         OrderLines(order: order.order),

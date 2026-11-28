@@ -169,6 +169,7 @@ class _MyAccountScreenState extends ConsumerState<MyAccountScreen> {
                       Text(user.email, style: muted),
                       const SizedBox(height: 16),
                       const _RewardsLink(),
+                      const _AddressesLink(),
                       if (!user.profileComplete) ...[
                         const _IncompleteNote(),
                         const SizedBox(height: 16),
@@ -251,6 +252,28 @@ class _RewardsLink extends ConsumerWidget {
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => context.go(Routes.myRewards),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Mis direcciones": lleva a /mis-direcciones.
+class _AddressesLink extends StatelessWidget {
+  const _AddressesLink();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card.outlined(
+        margin: EdgeInsets.zero,
+        child: ListTile(
+          leading: const Icon(Icons.place_outlined),
+          title: const Text('Mis direcciones'),
+          subtitle: const Text('Casa, trabajo y otras, para tus pedidos'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => context.go(Routes.myAddresses),
         ),
       ),
     );

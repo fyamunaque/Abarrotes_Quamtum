@@ -123,6 +123,24 @@ class InputReader {
     return number;
   });
 
+  /// Un número con decimales (p. ej. una latitud) entre [min] y [max].
+  double? decimal(
+    String field, {
+    required double min,
+    required double max,
+    bool required = true,
+    bool nullable = false,
+  }) => _read(field, required, nullable, 'un número', (value) {
+    final number = _fromQuery && value is String ? num.tryParse(value) : value;
+    if (number is! num || !number.isFinite) return null;
+    if (number < min || number > max) {
+      _errors.add(
+        '${_at(field)} debe estar entre ${_plain(min)} y ${_plain(max)}',
+      );
+    }
+    return number.toDouble();
+  });
+
   bool? boolean(String field, {bool required = true}) =>
       _read(field, required, false, 'true o false', (value) {
         if (value is bool) return value;
@@ -308,3 +326,8 @@ UuidValue? parseUuid(Object? value) {
     return null;
   }
 }
+
+/// [value] sin ".0" si es entero: -180.0 → "-180", 0.5 → "0.5".
+String _plain(double value) => value == value.roundToDouble()
+    ? value.toInt().toString()
+    : value.toString();
