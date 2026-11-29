@@ -24,14 +24,19 @@ class AdminBannersNotifier extends AsyncNotifier<List<StoreBanner>> {
   Future<List<StoreBanner>> build() =>
       ref.watch(adminBannerRepositoryProvider).list();
 
-  Future<StoreBanner> create(BannerDraft draft) =>
-      _changed(_repository.create(draft));
+  Future<StoreBanner> create(
+    BannerDraft draft, {
+    Map<BannerVariant, String> imageUrls = const {},
+  }) => _changed(_repository.create(draft, imageUrls: imageUrls));
 
   Future<StoreBanner> save(
     String id, {
     required BannerDraft draft,
     required bool active,
-  }) => _changed(_repository.update(id, draft: draft, active: active));
+    Map<BannerVariant, String> imageUrls = const {},
+  }) => _changed(
+    _repository.update(id, draft: draft, active: active, imageUrls: imageUrls),
+  );
 
   Future<void> delete(String id) => _changed(_repository.delete(id));
 

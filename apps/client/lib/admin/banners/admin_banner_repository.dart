@@ -19,15 +19,21 @@ abstract interface class AdminBannerRepository {
   /// Todos, el carrusel primero y cada lugar en su orden.
   Future<List<StoreBanner>> list();
 
-  /// Lo crea apagado y al final de su lugar.
-  Future<StoreBanner> create(BannerDraft draft);
+  /// Lo crea apagado y al final de su lugar, con las URL externas de
+  /// [imageUrls] como sus imágenes.
+  Future<StoreBanner> create(
+    BannerDraft draft, {
+    Map<BannerVariant, String> imageUrls = const {},
+  });
 
   /// Guarda todo lo del formulario (un día en null lo borra) y si está
-  /// [active].
+  /// [active]. Cada URL de [imageUrls] reemplaza a esa imagen; las que no
+  /// vienen quedan como estaban.
   Future<StoreBanner> update(
     String id, {
     required BannerDraft draft,
     required bool active,
+    Map<BannerVariant, String> imageUrls = const {},
   });
 
   Future<void> delete(String id);
@@ -58,12 +64,18 @@ class HttpAdminBannerRepository implements AdminBannerRepository {
 
   String _path(String id) => '/banners/${Uri.encodeComponent(id)}';
 
-  Map<String, Object?> _body(BannerDraft draft) => {
+  Map<String, Object?> _body(
+    BannerDraft draft,
+    Map<BannerVariant, String> imageUrls,
+  ) => {
     'name': draft.name,
     'placement': draft.placement.name,
     'target': draft.target.toJson(),
     'startDate': draft.startDay,
     'endDate': draft.endDay,
+    // desktopImage y phoneImage, solo las que cambian.
+    for (final MapEntry(key: variant, value: url) in imageUrls.entries)
+      '${variant.name}Image': url,
   };
 
   List<StoreBanner> _list(Object? json) => [
@@ -81,10 +93,13 @@ class HttpAdminBannerRepository implements AdminBannerRepository {
   }
 
   @override
-  Future<StoreBanner> create(BannerDraft draft) async {
+  Future<StoreBanner> create(
+    BannerDraft draft, {
+    Map<BannerVariant, String> imageUrls = const {},
+  }) async {
     final json = await _api.post(
       '/banners',
-      _body(draft),
+      _body(draft, imageUrls),
       fallback: 'No se pudo crear el banner.',
     );
     return decodeResponse(() => StoreBanner.fromJson(json));
@@ -95,9 +110,10 @@ class HttpAdminBannerRepository implements AdminBannerRepository {
     String id, {
     required BannerDraft draft,
     required bool active,
+    Map<BannerVariant, String> imageUrls = const {},
   }) async {
     final json = await _api.patch(_path(id), {
-      ..._body(draft),
+      ..._body(draft, imageUrls),
       'active': active,
     }, fallback: 'No se pudo guardar el banner.');
     return decodeResponse(() => StoreBanner.fromJson(json));

@@ -3082,7 +3082,10 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
   Future<List<StoreBanner>> list() async => _sorted();
 
   @override
-  Future<StoreBanner> create(BannerDraft draft) async {
+  Future<StoreBanner> create(
+    BannerDraft draft, {
+    Map<BannerVariant, String> imageUrls = const {},
+  }) async {
     final banner = StoreBanner(
       id: 'b-${++_next}',
       name: draft.name,
@@ -3090,6 +3093,8 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
       target: draft.target,
       startDay: draft.startDay,
       endDay: draft.endDay,
+      desktopImageUrl: imageUrls[BannerVariant.desktop],
+      phoneImageUrl: imageUrls[BannerVariant.phone],
       active: false,
       status: BannerStatus.disabled,
       position: saved.where((b) => b.placement == draft.placement).length,
@@ -3103,9 +3108,12 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
     String id, {
     required BannerDraft draft,
     required bool active,
+    Map<BannerVariant, String> imageUrls = const {},
   }) async {
     final i = _index(id);
-    if (active && saved[i].desktopImageUrl == null) {
+    final desktop =
+        imageUrls[BannerVariant.desktop] ?? saved[i].desktopImageUrl;
+    if (active && desktop == null) {
       throw const ApiFailure('Sube la imagen de escritorio', status: 400);
     }
     final moves = draft.placement != saved[i].placement;
@@ -3120,6 +3128,8 @@ class FakeAdminBannerRepository implements AdminBannerRepository {
       position: moves
           ? saved.where((b) => b.placement == draft.placement).length
           : null,
+      desktop: desktop,
+      phone: imageUrls[BannerVariant.phone] ?? saved[i].phoneImageUrl,
     );
   }
 
