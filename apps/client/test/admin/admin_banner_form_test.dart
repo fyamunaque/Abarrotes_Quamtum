@@ -284,15 +284,19 @@ void main() {
     await choose(tester, 'A dónde lleva', 'Las promociones');
 
     await typeUrl(tester, 'escritorio', '  $cdn ');
-    // La vista previa muestra la URL pegada.
+    // La vista previa muestra la URL pegada; en la web, si el sitio no deja
+    // descargarla, va en un <img>.
+    final preview = find.byWidgetPredicate(
+      (widget) =>
+          widget is Image &&
+          widget.image is NetworkImage &&
+          (widget.image as NetworkImage).url == cdn,
+    );
+    expect(preview, findsOneWidget);
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Image &&
-            widget.image is NetworkImage &&
-            (widget.image as NetworkImage).url == cdn,
-      ),
-      findsOneWidget,
+      (tester.widget<Image>(preview).image as NetworkImage)
+          .webHtmlElementStrategy,
+      WebHtmlElementStrategy.fallback,
     );
     await tapAndSettle(tester, find.widgetWithText(SwitchListTile, 'Activo'));
     await save(tester);

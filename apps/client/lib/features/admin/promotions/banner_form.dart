@@ -419,6 +419,9 @@ class _ImageSlot extends ConsumerWidget {
       (null, final url?) => Image.network(
         url.toString(),
         fit: BoxFit.contain,
+        // En la web, una URL de otro sitio que no permite descargarla (CORS)
+        // se muestra en un <img>.
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         // Un enlace que no es una imagen (o que no carga) se nota al tiro.
         errorBuilder: (_, _, _) => Center(
           child: Padding(

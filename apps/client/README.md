@@ -216,7 +216,9 @@ de pedido recibido) usa `palette.positive`.
 - `BannerCarousel` (`features/home/banner_carousel.dart`): los banners en su marco (4:1; en el
   teléfono 4:3 con su imagen o 4:1 con la de escritorio), completos sobre el color del marco, con
   flechas en escritorio, deslizar en el teléfono y puntitos. `BrandBanner`, en el mismo marco, es
-  lo que sale sin banners.
+  lo que sale sin banners. En la web, la imagen de un banner que es una URL de otro sitio sin
+  permiso de descarga (CORS) se muestra en un `<img>` (`WebHtmlElementStrategy.fallback`, también
+  en la miniatura y la vista previa del panel), que deja pasar los toques.
 - `ProductShelf` (`features/home/product_shelf.dart`): la barra roja con el título y "Ver todo",
   y hasta 12 `ProductCard` en una fila (en escritorio, unas 5 a la vista con flechas y puntitos de
   página; en el teléfono, de 168 px con la siguiente asomando). Cargando, tarjetas grises.
