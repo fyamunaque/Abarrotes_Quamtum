@@ -9,18 +9,21 @@ import 'banner_images.dart';
 import 'banner_rules.dart';
 import 'store_link_targets.dart';
 
-/// Lo que llega para crear un banner: su nombre, dónde va, a dónde lleva y
-/// sus días (opcionales).
+/// Lo que llega para crear un banner: su nombre, dónde va, a dónde lleva,
+/// sus días y las URL externas de sus imágenes (opcionales).
 typedef BannerInput = ({
   String name,
   BannerPlacement placement,
   StoreLinkInput target,
   String? startDay,
   String? endDay,
+  String? desktopImageUrl,
+  String? phoneImageUrl,
 });
 
 /// Lo que cambia al editarlo: cada campo en null queda como estaba, salvo
 /// las fechas, que se borran con [setsStart] / [setsEnd] y el día en null.
+/// Una URL de imagen reemplaza a la que tenía (una subida se borra).
 typedef BannerEdit = ({
   String? name,
   BannerPlacement? placement,
@@ -30,6 +33,8 @@ typedef BannerEdit = ({
   bool setsEnd,
   String? endDay,
   bool? active,
+  String? desktopImageUrl,
+  String? phoneImageUrl,
 });
 
 /// Los banners de la portada: crearlos, editarlos, ordenarlos, subir sus
@@ -103,6 +108,8 @@ class BannersService {
           targetSearch: input.target.search,
           startDate: period.startDate,
           endDate: period.endDate,
+          desktopImageUrl: input.desktopImageUrl,
+          phoneImageUrl: input.phoneImageUrl,
           active: false,
           position: await _nextPosition(session, input.placement, transaction),
           createdAt: now,
@@ -121,20 +128,24 @@ class BannersService {
     required User by,
   }) async {
     if (edit.target case final target?) await _checkTarget(session, target);
-    return session.db.transaction((transaction) async {
+    final (updated, replaced) = await session.db.transaction((
+      transaction,
+    ) async {
       final current = await _locked(session, id, transaction);
+      final desktop = edit.desktopImageUrl ?? current.desktopImageUrl;
+      final phone = edit.phoneImageUrl ?? current.phoneImageUrl;
       final period = _period(
         edit.setsStart ? edit.startDay : storedStartDay(current.startDate),
         edit.setsEnd ? edit.endDay : storedEndDay(current.endDate),
       );
       final active = edit.active ?? current.active;
-      if (active && current.desktopImageUrl == null) {
+      if (active && desktop == null) {
         throw const ApiException.badRequest('Sube la imagen de escritorio');
       }
       final placement = edit.placement ?? current.placement;
       final moves = placement != current.placement;
       final target = edit.target;
-      return StoreBanner.db.updateRow(
+      final updated = await StoreBanner.db.updateRow(
         session,
         current.copyWith(
           name: edit.name ?? current.name,
@@ -147,13 +158,25 @@ class BannersService {
           targetSearch: target == null ? current.targetSearch : target.search,
           startDate: period.startDate,
           endDate: period.endDate,
+          desktopImageUrl: desktop,
+          phoneImageUrl: phone,
           active: active,
           updatedAt: now,
           updatedByUserId: by.id,
         ),
         transaction: transaction,
       );
+      // Las que una URL reemplazó: si eran subidas, se borran al final.
+      final replaced = [
+        if (desktop != current.desktopImageUrl) current.desktopImageUrl,
+        if (phone != current.phoneImageUrl) current.phoneImageUrl,
+      ];
+      return (updated, replaced);
     });
+    for (final old in replaced) {
+      await _images.delete(session, old);
+    }
+    return updated;
   }
 
   /// Lo borra, con sus imágenes.

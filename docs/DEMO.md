@@ -196,8 +196,10 @@ La primera compilación tarda uno o dos minutos. Está lista cuando dice
      ya no aparece en "Mis códigos" (si se cancela el pedido, vuelve).
    - **Banners:** en la pestaña **Banners**, "Nuevo banner": un nombre, "Carrusel", a dónde
      lleva (p. ej. "Las promociones"), la imagen de escritorio (recomendado 1920 × 480 px) y,
-     si hay, la de teléfono (1080 × 810 px; sin ella, el teléfono usa la de escritorio). Con
-     la imagen de escritorio ya se puede encender "Activo"; guardar. La lista lo muestra con
+     si hay, la de teléfono (1080 × 810 px; sin ella, el teléfono usa la de escritorio). Cada
+     imagen se sube o se pega su URL ("O pega la URL de la imagen de escritorio"): con una
+     URL, la imagen la sirve otro sitio. Con la imagen de escritorio ya se puede encender
+     "Activo"; guardar. La lista lo muestra con
      su estado (Programado si sus fechas todavía no empiezan) y las flechas cambian el orden.
      En la tienda (incógnito), al recargar la portada aparece en el carrusel; tocarlo lleva a
      su destino. Uno "Intermedio" sale entre "Promociones de la semana" y "Lo más pedido".

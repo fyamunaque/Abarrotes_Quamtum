@@ -168,5 +168,111 @@ void main() {
       expect((await client.getRaw(b['phoneImage'] as String)).statusCode, 404);
       expect(await StoreBanner.db.count(session), 0);
     });
+
+    // Una imagen que sirve otro sitio: el servidor solo guarda su URL.
+    const cdn = 'https://cdn.pe/embutidos.jpg';
+
+    test('crear con las URL de las imágenes', () async {
+      final (status, body) = await client.post('/banners', {
+        'name': 'Semana del embutido',
+        'placement': 'carousel',
+        'target': {'type': 'promotions'},
+        'desktopImage': cdn,
+        'phoneImage': ' https://cdn.pe/telefono.jpg ',
+      }, as: 'uid-admin');
+
+      expect(status, 201, reason: '$body');
+      expect(
+        (body['desktopImage'], body['phoneImage'], body['active']),
+        (cdn, 'https://cdn.pe/telefono.jpg', false),
+      );
+    });
+
+    test('una URL de escritorio deja prenderlo en el mismo PATCH', () async {
+      final id = await create();
+
+      final (status, body) = await client.patch('/banners/$id', {
+        'desktopImage': cdn,
+        'active': true,
+      }, as: 'uid-admin');
+      expect(
+        (status, body['active'], body['status']),
+        (200, true, 'active'),
+        reason: '$body',
+      );
+      final (_, live) = await client.get('/banners/active');
+      expect((live['data'] as List).single['desktopImage'], cdn);
+
+      // Quitar una URL: no hay archivo que borrar, y sin escritorio se apaga.
+      final (removed, off) = await client.delete(
+        '/banners/$id/image/desktop',
+        as: 'uid-admin',
+      );
+      expect(
+        (removed, off['desktopImage'], off['active']),
+        (200, null, false),
+      );
+    });
+
+    test('una URL en lugar de la imagen subida la borra', () async {
+      final id = await create();
+      final (_, uploaded) = await upload(id, 'desktop', desktop);
+      final stored = uploaded['desktopImage'] as String;
+
+      // Sin las URL en el body, las imágenes quedan como estaban.
+      final (_, renamed) = await client.patch('/banners/$id', {
+        'name': 'Otro',
+      }, as: 'uid-admin');
+      expect(renamed['desktopImage'], stored);
+
+      final (status, body) = await client.patch('/banners/$id', {
+        'desktopImage': cdn,
+      }, as: 'uid-admin');
+      expect((status, body['desktopImage']), (200, cdn), reason: '$body');
+      expect((await client.getRaw(stored)).statusCode, 404);
+    });
+
+    test('las URL inválidas son 400 y no cambian nada', () async {
+      final id = await create();
+      Future<Object?> rejected(Map<String, Object?> body) async {
+        final (status, json) = await client.patch(
+          '/banners/$id',
+          body,
+          as: 'uid-admin',
+        );
+        expect(status, 400, reason: '$json');
+        return json['message'];
+      }
+
+      expect(await rejected({'desktopImage': 'ftp://cdn.pe/a.jpg'}), [
+        'desktopImage debe ser una URL http(s)',
+      ]);
+      expect(await rejected({'desktopImage': '/images/banners/$id/a.jpg'}), [
+        'desktopImage debe ser una URL http(s)',
+      ]);
+      expect(await rejected({'phoneImage': 'https://cdn.pe/${'a' * 2000}'}), [
+        'phoneImage admite como máximo 2000 caracteres',
+      ]);
+      expect(await rejected({'phoneImage': null}), [
+        'phoneImage no puede ser null',
+      ]);
+      final (created, createdBody) = await client.post('/banners', {
+        'name': 'Sin https',
+        'placement': 'carousel',
+        'target': {'type': 'promotions'},
+        'desktopImage': 'cdn.pe/a.jpg',
+      }, as: 'uid-admin');
+      expect(created, 400);
+      expect(createdBody['message'], ['desktopImage debe ser una URL http(s)']);
+
+      final (_, list) = await client.get('/banners', as: 'uid-admin');
+      expect(
+        [
+          for (final banner in list['data'] as List)
+            (banner['desktopImage'], banner['phoneImage']),
+        ],
+        [(null, null)],
+      );
+    });
   });
 }

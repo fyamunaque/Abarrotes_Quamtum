@@ -185,9 +185,10 @@ class InputReader {
   String? url(
     String field, {
     required int maxLength,
+    bool required = true,
     bool nullable = false,
     String? orPathUnder,
-  }) => _read(field, true, nullable, 'una URL http(s)', (value) {
+  }) => _read(field, required, nullable, 'una URL http(s)', (value) {
     if (value is! String) return null;
     final trimmed = value.trim();
     final uri = Uri.tryParse(trimmed);

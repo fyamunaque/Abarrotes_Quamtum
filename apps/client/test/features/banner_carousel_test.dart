@@ -322,6 +322,41 @@ void main() {
     expect(find.byType(PageView), findsNothing);
   });
 
+  testWidgets('una URL de otro sitio se ve aunque no permita CORS', (
+    tester,
+  ) async {
+    const cdn = 'https://cdn.pe/embutidos.jpg';
+    await pump(
+      tester,
+      const BannerCarousel(
+        banners: [
+          StoreBanner(
+            id: 'b1',
+            name: 'Semana del embutido',
+            placement: BannerPlacement.carousel,
+            desktopImageUrl: cdn,
+            target: StoreLink(StoreLinkType.promotions),
+          ),
+        ],
+        fallback: fallback,
+      ),
+    );
+
+    // En la web, si el sitio no deja descargarla, va en un <img>.
+    final image = tester.widget<Image>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is NetworkImage &&
+            (widget.image as NetworkImage).url == cdn,
+      ),
+    );
+    expect(
+      (image.image as NetworkImage).webHtmlElementStrategy,
+      WebHtmlElementStrategy.fallback,
+    );
+  });
+
   testWidgets('una imagen que no carga no lo rompe', (tester) async {
     // En los tests ninguna imagen de red carga: el marco queda y las flechas
     // siguen.

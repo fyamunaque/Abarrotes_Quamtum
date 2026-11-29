@@ -137,6 +137,36 @@ void main() {
     expect(find.text('Sin imagen'), findsOneWidget);
   });
 
+  testWidgets('la miniatura de una URL de otro sitio', (tester) async {
+    const cdn = 'https://cdn.pe/embutidos.jpg';
+    banners.saved
+      ..clear()
+      ..add(
+        const StoreBanner(
+          id: 'b-9',
+          name: 'Con URL',
+          placement: BannerPlacement.carousel,
+          target: StoreLink(StoreLinkType.promotions),
+          desktopImageUrl: cdn,
+        ),
+      );
+    await pumpBanners(tester);
+
+    // En la web, si el sitio no deja descargarla, va en un <img>.
+    final image = tester.widget<Image>(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is NetworkImage &&
+            (widget.image as NetworkImage).url == cdn,
+      ),
+    );
+    expect(
+      (image.image as NetworkImage).webHtmlElementStrategy,
+      WebHtmlElementStrategy.fallback,
+    );
+  });
+
   testWidgets('un lugar sin banners lo dice', (tester) async {
     banners.saved.removeWhere((b) => b.placement == BannerPlacement.middle);
     await pumpBanners(tester);

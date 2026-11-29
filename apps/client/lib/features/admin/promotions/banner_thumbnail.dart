@@ -48,6 +48,9 @@ class BannerThumbnail extends StatelessWidget {
                   url.toString(),
                   fit: BoxFit.contain,
                   semanticLabel: banner.name,
+                  // En la web, una URL de otro sitio que no permite descargarla
+                  // (CORS) se muestra en un <img>, que no se lleva los toques.
+                  webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                   // Si no carga, queda el marco con su color.
                   errorBuilder: (_, _, _) => const SizedBox.expand(),
                 ),

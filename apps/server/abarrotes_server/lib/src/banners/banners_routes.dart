@@ -140,8 +140,8 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
     ),
     (
       '/banners',
-      // {name, placement, target, startDate?, endDate?}: nace apagado y al
-      // final de su lugar.
+      // {name, placement, target, startDate?, endDate?, desktopImage?,
+      // phoneImage?}: nace apagado y al final de su lugar.
       manage(Method.post, (session, request) async {
         final body = InputReader.body(
           await readJsonBody(request),
@@ -151,6 +151,7 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
             'target',
             'startDate',
             'endDate',
+            ..._imageFields,
           },
         );
         final name = body.text('name', maxLength: 60);
@@ -158,6 +159,7 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
         final target = readStoreLink(body, 'target');
         final startDay = body.day('startDate', required: false);
         final endDay = body.day('endDate', required: false);
+        final (:desktop, :phone) = _readImageUrls(body);
         body.check();
         final banner = await banners.create(session, (
           name: name!,
@@ -165,6 +167,8 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
           target: target!,
           startDay: startDay,
           endDay: endDay,
+          desktopImageUrl: desktop,
+          phoneImageUrl: phone,
         ), by: request.currentUser);
         return withState(session, banner, status: 201);
       }),
@@ -202,7 +206,7 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
     (
       '/banners/:id',
       // Campos parciales; null borra una fecha. active: true pide la imagen
-      // de escritorio.
+      // de escritorio (vale la URL que llega en el mismo body).
       manage(Method.patch, (session, request) async {
         final id = idParam(request);
         final body = InputReader.body(
@@ -214,6 +218,7 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
             'startDate',
             'endDate',
             'active',
+            ..._imageFields,
           },
         );
         final name = body.text('name', maxLength: 60, required: false);
@@ -230,6 +235,7 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
         );
         final endDay = body.day('endDate', required: false, nullable: true);
         final active = body.boolean('active', required: false);
+        final (:desktop, :phone) = _readImageUrls(body);
         body.check();
         final banner = await banners.update(session, id, (
           name: name,
@@ -240,6 +246,8 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
           setsEnd: body.has('endDate'),
           endDay: endDay,
           active: active,
+          desktopImageUrl: desktop,
+          phoneImageUrl: phone,
         ), by: request.currentUser);
         return withState(session, banner);
       }),
@@ -253,6 +261,18 @@ List<RouteEntry> bannersRoutes(BannersService banners, Guards guards) {
     ),
   ];
 }
+
+/// Las URL de las imágenes en el body de crear y editar.
+const _imageFields = {'desktopImage', 'phoneImage'};
+
+/// `desktopImage` y `phoneImage` (opcionales): una URL http(s) externa de
+/// hasta 2000 caracteres, sin espacios alrededor. La imagen la sirve otro
+/// sitio; las subidas van por PUT /banners/:id/image/:variant, y quitar una,
+/// por DELETE.
+({String? desktop, String? phone}) _readImageUrls(InputReader body) => (
+  desktop: body.url('desktopImage', maxLength: 2000, required: false),
+  phone: body.url('phoneImage', maxLength: 2000, required: false),
+);
 
 /// Un banner como lo lee el panel: sus días como se escribieron, su estado
 /// de hoy y si su destino ya no existe.

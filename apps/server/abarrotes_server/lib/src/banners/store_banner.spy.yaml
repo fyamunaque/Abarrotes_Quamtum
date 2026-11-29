@@ -8,8 +8,9 @@ fields:
   ### Para el panel y para lectores de pantalla.
   name: String
   placement: BannerPlacement
-  ### Las imágenes subidas (URL de /images/banners/…); sin la de escritorio
-  ### no se muestra ni se puede activar.
+  ### Las imágenes: una subida (/images/banners/…) o una URL http(s) externa,
+  ### que sirve otro sitio; sin la de escritorio no se muestra ni se puede
+  ### activar.
   desktopImageUrl: String?
   phoneImageUrl: String?
   ### A dónde lleva: el id de la categoría o del producto, o el texto de la

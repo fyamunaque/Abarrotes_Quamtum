@@ -116,4 +116,33 @@ void main() {
     expect(sent[4].bodyBytes, [1, 2, 3]);
     expect(sent.first.headers['authorization'], 'Bearer token-staff');
   });
+
+  test('las URL de las imágenes van en crear y en guardar', () async {
+    final repo = repository();
+    const draft = (
+      name: 'Semana del embutido',
+      placement: BannerPlacement.carousel,
+      target: StoreLink(StoreLinkType.promotions),
+      startDay: null,
+      endDay: null,
+    );
+
+    await repo.create(
+      draft,
+      imageUrls: {BannerVariant.desktop: 'https://cdn.pe/a.jpg'},
+    );
+    await repo.update(
+      'b-1',
+      draft: draft,
+      active: true,
+      imageUrls: {BannerVariant.phone: 'https://cdn.pe/b.jpg'},
+    );
+
+    final created = jsonDecode(sent[0].body) as Map;
+    expect(created['desktopImage'], 'https://cdn.pe/a.jpg');
+    expect(created.containsKey('phoneImage'), isFalse);
+    final saved = jsonDecode(sent[1].body) as Map;
+    expect(saved['phoneImage'], 'https://cdn.pe/b.jpg');
+    expect(saved.containsKey('desktopImage'), isFalse);
+  });
 }
