@@ -130,6 +130,16 @@ void main() {
     ]);
   });
 
+  test('url opcional', () {
+    final absent = InputReader.body(<String, Object?>{}, allowed: {'url'});
+    expect(absent.url('url', maxLength: 20, required: false), isNull);
+    expect(errorsOf(absent.check), isEmpty);
+
+    final nulled = InputReader.body({'url': null}, allowed: {'url'});
+    nulled.url('url', maxLength: 20, required: false);
+    expect(errorsOf(nulled.check), ['url no puede ser null']);
+  });
+
   test('un body que no es objeto es 400', () {
     expect(
       () => InputReader.body([1, 2], allowed: const {}),

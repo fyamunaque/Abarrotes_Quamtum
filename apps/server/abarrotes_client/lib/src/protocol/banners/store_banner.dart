@@ -110,8 +110,9 @@ abstract class StoreBanner
 
   _i1skkfdk.BannerPlacement placement;
 
-  /// Las imágenes subidas (URL de /images/banners/…); sin la de escritorio
-  /// no se muestra ni se puede activar.
+  /// Las imágenes: una subida (/images/banners/…) o una URL http(s) externa,
+  /// que sirve otro sitio; sin la de escritorio no se muestra ni se puede
+  /// activar.
   String? desktopImageUrl;
 
   String? phoneImageUrl;
