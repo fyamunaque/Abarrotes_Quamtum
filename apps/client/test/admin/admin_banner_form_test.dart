@@ -178,7 +178,7 @@ void main() {
     final toggle = find.widgetWithText(SwitchListTile, 'Activo');
     expect(tester.widget<SwitchListTile>(toggle).onChanged, isNull);
     expect(
-      find.text('Sube la imagen de escritorio para activarlo'),
+      find.text('Sube la imagen de escritorio o pega su URL para activarlo'),
       findsOneWidget,
     );
 
@@ -257,6 +257,176 @@ void main() {
     expect(find.text('Escribe un nombre.'), findsOneWidget);
     expect(find.text('Elige a dónde lleva.'), findsOneWidget);
     expect(banners.saved, isEmpty);
+  });
+
+  /// El campo para pegar la URL de la imagen de [which] (escritorio o
+  /// teléfono).
+  Finder url(String which) =>
+      field('O pega la URL de la imagen de $which (opcional)');
+
+  String urlText(WidgetTester tester, String which) =>
+      tester.widget<TextFormField>(url(which)).controller!.text;
+
+  Future<void> typeUrl(WidgetTester tester, String which, String text) async {
+    await tester.ensureVisible(url(which));
+    await tester.pumpAndSettle();
+    await tester.enterText(url(which), text);
+    await tester.pump();
+  }
+
+  const cdn = 'https://cdn.pe/embutidos.jpg';
+
+  testWidgets('crear con la URL de la imagen de escritorio y activarlo', (
+    tester,
+  ) async {
+    await pumpBanners(tester);
+    await openNew(tester);
+    await choose(tester, 'A dónde lleva', 'Las promociones');
+
+    await typeUrl(tester, 'escritorio', '  $cdn ');
+    // La vista previa muestra la URL pegada.
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is NetworkImage &&
+            (widget.image as NetworkImage).url == cdn,
+      ),
+      findsOneWidget,
+    );
+    await tapAndSettle(tester, find.widgetWithText(SwitchListTile, 'Activo'));
+    await save(tester);
+
+    final created = banners.saved.single;
+    expect((created.desktopImageUrl, created.active), (cdn, true));
+    expect(banners.uploads, isEmpty);
+  });
+
+  testWidgets(
+    'pegar una URL reemplaza la imagen elegida y elegir una vacía la URL',
+    (tester) async {
+      await pumpBanners(tester);
+      await openNew(tester);
+      await choose(tester, 'A dónde lleva', 'Las promociones');
+
+      await tapAndSettle(tester, find.byTooltip('Subir la imagen de teléfono'));
+      await typeUrl(tester, 'teléfono', cdn);
+      await tapAndSettle(
+        tester,
+        find.byTooltip('Subir la imagen de escritorio'),
+      );
+      await typeUrl(tester, 'escritorio', cdn);
+      await tapAndSettle(
+        tester,
+        find.byTooltip('Subir la imagen de escritorio'),
+      );
+      expect(urlText(tester, 'escritorio'), isEmpty);
+      await save(tester);
+
+      final created = banners.saved.single;
+      expect(created.phoneImageUrl, cdn);
+      expect(banners.uploads.single, (
+        created.id,
+        BannerVariant.desktop,
+        'image/png',
+      ));
+    },
+  );
+
+  testWidgets('un banner con URL las muestra y vaciarlas las quita', (
+    tester,
+  ) async {
+    banners.saved.add(
+      const StoreBanner(
+        id: 'b-1',
+        name: 'Con URL',
+        placement: BannerPlacement.carousel,
+        target: StoreLink(StoreLinkType.catalog),
+        desktopImageUrl: 'https://cdn.pe/a.jpg',
+        phoneImageUrl: 'https://cdn.pe/b.jpg',
+        active: true,
+        status: BannerStatus.active,
+      ),
+    );
+    await pumpBanners(tester);
+
+    await tapAndSettle(tester, find.byTooltip('Editar Con URL'));
+    expect(urlText(tester, 'escritorio'), 'https://cdn.pe/a.jpg');
+    expect(urlText(tester, 'teléfono'), 'https://cdn.pe/b.jpg');
+
+    await typeUrl(tester, 'escritorio', '');
+    await typeUrl(tester, 'teléfono', '');
+    expect(
+      find.text('Sube la imagen de escritorio o pega su URL para activarlo'),
+      findsOneWidget,
+    );
+    await save(tester);
+
+    final saved = banners.saved.single;
+    expect(
+      (saved.desktopImageUrl, saved.phoneImageUrl, saved.active),
+      (null, null, false),
+    );
+  });
+
+  testWidgets('una URL en lugar de la imagen subida', (tester) async {
+    banners.saved.add(
+      const StoreBanner(
+        id: 'b-1',
+        name: 'Subida',
+        placement: BannerPlacement.carousel,
+        target: StoreLink(StoreLinkType.catalog),
+        desktopImageUrl: '/images/banners/b-1/a.jpg',
+      ),
+    );
+    await pumpBanners(tester);
+
+    await tapAndSettle(tester, find.byTooltip('Editar Subida'));
+    // La ruta de una imagen subida no es una URL para pegar.
+    expect(urlText(tester, 'escritorio'), isEmpty);
+    await typeUrl(tester, 'escritorio', cdn);
+    await save(tester);
+
+    expect(banners.saved.single.desktopImageUrl, cdn);
+    expect(banners.uploads, isEmpty);
+  });
+
+  testWidgets('una URL sin https no deja guardar y Quitar la borra', (
+    tester,
+  ) async {
+    await pumpBanners(tester);
+    await openNew(tester);
+    await choose(tester, 'A dónde lleva', 'Las promociones');
+
+    await typeUrl(tester, 'escritorio', 'cdn.pe/a.jpg');
+    await save(tester);
+    expect(
+      find.text('Escribe una dirección que empiece con https://'),
+      findsOneWidget,
+    );
+    expect(banners.saved, isEmpty);
+
+    await tapAndSettle(
+      tester,
+      find.byTooltip('Quitar la imagen de escritorio'),
+    );
+    expect(urlText(tester, 'escritorio'), isEmpty);
+    await save(tester);
+    expect(banners.saved.single.desktopImageUrl, isNull);
+  });
+
+  testWidgets('un enlace que no carga lo dice en el marco', (tester) async {
+    await pumpBanners(tester);
+    await openNew(tester);
+
+    await typeUrl(tester, 'escritorio', 'https://cdn.pe/no-es-imagen');
+    // La carga falla fuera del reloj falso de la prueba.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No se pudo cargar la imagen'), findsOneWidget);
   });
 
   testWidgets('en el teléfono, con el texto al 130 %', (tester) async {

@@ -11,6 +11,7 @@ import '../../catalog/product_photo.dart';
 import '../../shared/error_message.dart';
 import '../shared/admin_form.dart';
 import '../shared/admin_page.dart';
+import '../shared/image_url.dart';
 import '../shared/optional_day_field.dart';
 import 'banner_thumbnail.dart';
 import 'store_link_field.dart';
@@ -52,6 +53,18 @@ class _BannerFormState extends ConsumerState<BannerForm> {
   /// Las que tenía y se quitan al guardar.
   final _removed = <BannerVariant>{};
 
+  /// La URL pegada de cada imagen: empieza con la que tenía si es externa
+  /// (la ruta de una subida no se muestra).
+  late final _urls = {
+    for (final variant in BannerVariant.values)
+      variant: TextEditingController(
+        text: switch (widget.banner?.imageOf(variant)) {
+          final url? when !_isUploaded(url) => url,
+          _ => '',
+        },
+      ),
+  };
+
   /// El que se creó en un intento anterior que falló después (al subir una
   /// imagen): guardar otra vez sigue con ese, sin crear otro.
   String? _createdId;
@@ -62,16 +75,44 @@ class _BannerFormState extends ConsumerState<BannerForm> {
 
   static DateTime? _dayOf(String? day) => day == null ? null : parseDay(day);
 
+  /// Si [url] es de una imagen subida al servidor (no una URL externa).
+  static bool _isUploaded(String? url) =>
+      url != null && url.startsWith('/images/');
+
   @override
   void dispose() {
     _name.dispose();
+    for (final url in _urls.values) {
+      url.dispose();
+    }
     super.dispose();
   }
 
-  /// Si va a tener la imagen [variant] al guardar.
+  /// La URL pegada para [variant], sin espacios, si es válida.
+  String? _typedUrl(BannerVariant variant) {
+    final text = _urls[variant]!.text.trim();
+    return text.isEmpty || validateImageUrl(text) != null ? null : text;
+  }
+
+  /// La imagen subida que tenía [variant], si no se quitó.
+  String? _uploaded(BannerVariant variant) {
+    final stored = widget.banner?.imageOf(variant);
+    return _isUploaded(stored) && !_removed.contains(variant) ? stored : null;
+  }
+
+  /// Si va a tener la imagen [variant] al guardar: la elegida, la URL pegada
+  /// o la subida que tenía.
   bool _has(BannerVariant variant) =>
       _pending.containsKey(variant) ||
-      (!_removed.contains(variant) && widget.banner?.imageOf(variant) != null);
+      _typedUrl(variant) != null ||
+      _uploaded(variant) != null;
+
+  /// Una URL escrita reemplaza a la imagen elegida. Sin imagen de
+  /// escritorio, queda apagado.
+  void _urlChanged(BannerVariant variant, String text) => setState(() {
+    if (text.trim().isNotEmpty) _pending.remove(variant);
+    if (!_has(BannerVariant.desktop)) _active = false;
+  });
 
   Future<void> _pick(BannerVariant variant, PhotoSource source) async {
     try {
@@ -80,6 +121,8 @@ class _BannerFormState extends ConsumerState<BannerForm> {
         setState(() {
           _pending[variant] = photo;
           _removed.remove(variant);
+          // La imagen elegida reemplaza a la URL pegada.
+          _urls[variant]!.clear();
         });
       }
     } catch (error) {
@@ -93,6 +136,7 @@ class _BannerFormState extends ConsumerState<BannerForm> {
 
   void _remove(BannerVariant variant) => setState(() {
     _pending.remove(variant);
+    _urls[variant]!.clear();
     if (widget.banner?.imageOf(variant) != null) _removed.add(variant);
     if (variant == BannerVariant.desktop) _active = false;
   });
@@ -118,12 +162,29 @@ class _BannerFormState extends ConsumerState<BannerForm> {
       startDay: start == null ? null : formatDay(start),
       endDay: end == null ? null : formatDay(end),
     );
+    // Por imagen: la elegida se sube; una URL pegada distinta de la que
+    // tenía va con el banner; sin ninguna de las dos, la que tenía se quita
+    // (la URL que se vació o la subida que se quitó).
+    final imageUrls = <BannerVariant, String>{};
+    final removals = <BannerVariant>[];
+    for (final variant in BannerVariant.values) {
+      if (_pending.containsKey(variant)) continue;
+      final stored = widget.banner?.imageOf(variant);
+      final typed = _urls[variant]!.text.trim();
+      if (typed.isNotEmpty) {
+        if (typed != stored) imageUrls[variant] = typed;
+      } else if (stored != null &&
+          (_removed.contains(variant) || !_isUploaded(stored))) {
+        removals.add(variant);
+      }
+    }
     final banners = ref.read(adminBannersProvider.notifier);
     try {
       final existing = widget.banner?.id ?? _createdId;
-      final id = existing ?? (await banners.create(draft)).id;
+      final id =
+          existing ?? (await banners.create(draft, imageUrls: imageUrls)).id;
       if (widget.banner == null) _createdId = id;
-      for (final variant in _removed) {
+      for (final variant in removals) {
         await banners.removeImage(id, variant);
       }
       for (final MapEntry(key: variant, value: photo) in _pending.entries) {
@@ -141,6 +202,7 @@ class _BannerFormState extends ConsumerState<BannerForm> {
           id,
           draft: draft,
           active: _active && _has(BannerVariant.desktop),
+          imageUrls: imageUrls,
         );
       }
       if (mounted) Navigator.of(context).pop('Guardaste el banner.');
@@ -240,7 +302,9 @@ class _BannerFormState extends ConsumerState<BannerForm> {
             title: const Text('Activo'),
             subtitle: canActivate
                 ? null
-                : const Text('Sube la imagen de escritorio para activarlo'),
+                : const Text(
+                    'Sube la imagen de escritorio o pega su URL para activarlo',
+                  ),
             value: _active && canActivate,
             onChanged: _busy || !canActivate
                 ? null
@@ -252,12 +316,13 @@ class _BannerFormState extends ConsumerState<BannerForm> {
             variant: BannerVariant.desktop,
             recommended: 'Recomendado: 1920 × 480 px',
             pending: _pending[BannerVariant.desktop],
-            stored: _removed.contains(BannerVariant.desktop)
-                ? null
-                : widget.banner?.desktopImageUrl,
+            stored: _uploaded(BannerVariant.desktop),
+            url: _urls[BannerVariant.desktop]!,
+            typedUrl: _typedUrl(BannerVariant.desktop),
             enabled: !_busy,
             onPick: (source) => _pick(BannerVariant.desktop, source),
             onRemove: () => _remove(BannerVariant.desktop),
+            onUrlChanged: (text) => _urlChanged(BannerVariant.desktop, text),
           ),
           const SizedBox(height: 20),
           _ImageSlot(
@@ -265,12 +330,13 @@ class _BannerFormState extends ConsumerState<BannerForm> {
             variant: BannerVariant.phone,
             recommended: 'Recomendado: 1080 × 810 px',
             pending: _pending[BannerVariant.phone],
-            stored: _removed.contains(BannerVariant.phone)
-                ? null
-                : widget.banner?.phoneImageUrl,
+            stored: _uploaded(BannerVariant.phone),
+            url: _urls[BannerVariant.phone]!,
+            typedUrl: _typedUrl(BannerVariant.phone),
             enabled: !_busy,
             onPick: (source) => _pick(BannerVariant.phone, source),
             onRemove: () => _remove(BannerVariant.phone),
+            onUrlChanged: (text) => _urlChanged(BannerVariant.phone, text),
             emptyNote: 'En el teléfono se verá la de escritorio, más chica.',
           ),
           if (_error case final error?) ...[
@@ -296,9 +362,9 @@ class _BannerFormState extends ConsumerState<BannerForm> {
   }
 }
 
-/// Una de las dos imágenes: su vista previa en su marco (la elegida, la que
-/// tenía o "Sin imagen"), el tamaño recomendado y "Subir", "Tomar foto" y
-/// "Quitar".
+/// Una de las dos imágenes: su vista previa en su marco (la elegida, la URL
+/// pegada, la subida que tenía o "Sin imagen"), el tamaño recomendado,
+/// "Subir", "Tomar foto" y "Quitar", y el campo para pegar su URL.
 class _ImageSlot extends ConsumerWidget {
   const _ImageSlot({
     required this.title,
@@ -306,9 +372,12 @@ class _ImageSlot extends ConsumerWidget {
     required this.recommended,
     required this.pending,
     required this.stored,
+    required this.url,
+    required this.typedUrl,
     required this.enabled,
     required this.onPick,
     required this.onRemove,
+    required this.onUrlChanged,
     this.emptyNote,
   });
 
@@ -316,10 +385,18 @@ class _ImageSlot extends ConsumerWidget {
   final BannerVariant variant;
   final String recommended;
   final PickedPhoto? pending;
+
+  /// La imagen subida que tenía (si no se quitó).
   final String? stored;
+
+  /// El campo de la URL y la URL válida que tiene (sin espacios), o null.
+  final TextEditingController url;
+  final String? typedUrl;
+
   final bool enabled;
   final void Function(PhotoSource source) onPick;
   final VoidCallback onRemove;
+  final ValueChanged<String> onUrlChanged;
 
   /// Qué decir sin imagen (p. ej. que el teléfono usa la de escritorio).
   final String? emptyNote;
@@ -335,14 +412,24 @@ class _ImageSlot extends ConsumerWidget {
     final palette = context.palette;
     final muted = theme.textTheme.bodySmall?.copyWith(color: palette.inkMuted);
     final picker = ref.watch(photoPickerProvider);
-    final storedUrl = ProductPhoto.resolve(stored);
+    final storedUrl = ProductPhoto.resolve(typedUrl ?? stored);
     final has = pending != null || storedUrl != null;
     final Widget preview = switch ((pending, storedUrl)) {
       (final photo?, _) => Image.memory(photo.bytes, fit: BoxFit.contain),
       (null, final url?) => Image.network(
         url.toString(),
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const SizedBox.expand(),
+        // Un enlace que no es una imagen (o que no carga) se nota al tiro.
+        errorBuilder: (_, _, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(
+              'No se pudo cargar la imagen',
+              style: muted,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       ),
       _ => Center(child: Text('Sin imagen', style: muted)),
     };
@@ -391,7 +478,8 @@ class _ImageSlot extends ConsumerWidget {
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: const Text('Tomar foto'),
               ),
-            if (has)
+            // También con una URL escrita que todavía no vale: la borra.
+            if (has || url.text.trim().isNotEmpty)
               Tooltip(
                 message: 'Quitar $_what',
                 child: TextButton.icon(
@@ -401,6 +489,19 @@ class _ImageSlot extends ConsumerWidget {
                 ),
               ),
           ],
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: url,
+          enabled: enabled,
+          decoration: InputDecoration(
+            labelText: 'O pega la URL de $_what (opcional)',
+            hintText: 'https://…',
+          ),
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          validator: validateImageUrl,
+          onChanged: onUrlChanged,
         ),
       ],
     );
